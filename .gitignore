@@ -9,11 +9,12 @@ __pycache__/
 *.pyo
 
 # Datasets are provided via a download link, not committed
-Students/Student_Data/
+#Students/Student_Data/
+*jpg
 Moderator/data/
 
 # Trained model artifacts
-Students/Models/
+#Students/Models/
 Moderator/models/
 
 # Benchmark exports / OS cruft
