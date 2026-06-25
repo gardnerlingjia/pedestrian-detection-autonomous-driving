@@ -1,0 +1,22 @@
+# Virtual environments (recreate locally; never ship these)
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Datasets are provided via a download link, not committed
+Students/Student_Data/
+Moderator/data/
+
+# Trained model artifacts
+Students/Models/
+Moderator/models/
+
+# Benchmark exports / OS cruft
+benchmark_results_*.json
+.DS_Store
+Thumbs.db
