@@ -1,0 +1,120 @@
+# pipeline.yaml — Robot perception pipeline
+# Component: reusable download stage
+# Steps: project-specific annotation conversion, split, and training
+steps:
+  data_ingestion:
+    description: "Download and Ingest dataset from Source"
+    arguments:
+      url:
+        type: str
+        required: true
+        description: "URL to New set zip file"
+      output_root:
+        type: str
+        default: "ingested_data"
+        description: "Output directory for Ingested dataset"
+  split:
+    description: "Split  dataset into train/val/test"
+    arguments:
+      source_root:
+        type: str
+        required: true
+        description: "Source  dataset root containing images/ and annotations"
+      output_root:
+        type: str
+        default: "training_data"
+        description: "Output split dataset root"
+      train_ratio:
+        type: float
+        default: 0.8
+        description: "Training split ratio"
+      val_ratio:
+        type: float
+        default: 0.1
+        description: "Validation split ratio"
+      test_ratio:
+        type: float
+        default: 0.1
+        description: "Test split ratio"
+      seed:
+        type: int
+        default: 42
+        description: "Random seed"
+      image_exts:
+        type: str
+        default: ".jpg,.jpeg,.png"
+        description: "Comma-separated image extensions to include"
+      use_stratified:
+        type: bool
+        default: true
+        description: "Use stratified split with rare-class handling"
+      rare_threshold:
+        type: int
+        default: 20
+        description: "Class frequency threshold treated as rare for stratified split"
+  training:
+    description: "Train and evaluate Pedestrian detection model"
+    arguments:
+      dataset_root:
+        type: str
+        required: true
+        description: "dataset root used for training"
+      model_name:
+        type: str
+        default: "yolo8n.pt"
+        description: "Base Classification model name (e.g., yolo8n.pt)"
+      run_name:
+        type: str
+        default: "pedestrian_detection_xyz"
+        description: "Run name under output/runs"
+      epochs:
+        type: int
+        default: 50
+        description: "Number of training epochs"
+      imgsz:
+        type: int
+        default: 640
+        description: "Input image size"
+      batch:
+        type: int
+        default: -1
+        description: "Batch size (-1 enables AutoBatch)"
+      device:
+        type: int
+        default: 0
+        description: "GPU device index"
+      workers:
+        type: int
+        default: 10
+        description: "Data loader workers"
+
+  inference:
+    description: "Run YOLO segmentation inference on any source (image dir, video file, webcam, RTSP stream) and save annotated output"
+    arguments:
+      source:
+        type: str
+        required: true
+        description: "Inference source: local image/video path, directory, webcam index (0), or RTSP/HTTP stream URL"
+      output_dir:
+        type: str
+        required: true
+        description: "Output directory for annotated frames or images"
+      model_path:
+        type: str
+        required: true
+        description: "Path or URL to the model checkpoint (.pt file). See README for supported formats."
+      conf_threshold:
+        type: float
+        required: true
+        default: 0.25
+        description: "Minimum detection confidence to annotate"
+      device:
+        type: int
+        required: true
+        default: 0
+        description: "GPU device index"
+      font_scale:
+        type: float
+        required: false
+        default: null
+        description: "Label font size (default: auto, proportional to frame resolution). Suggested ranges: 0.3-0.5 small/compact, 0.6-0.9 medium (720p), 1.0-1.5 large (1080p+), >1.5 very large."
