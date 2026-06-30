@@ -8,10 +8,10 @@ This document defines a practical pipeline for a pedestrian detection project, s
 Raw Images + Labels
         |
         v
-Dataset Ingestion
-        |
-        v
-Dataset Analysis
+Dataset Ingestion <-
+        |           |
+        v           |
+Dataset Analysis ---
         |
         v
 Split Strategy Design
@@ -60,6 +60,7 @@ The order above places dataset analysis before splitting so the split can preser
 Goal: turn raw images and annotations into a validated dataset object that the rest of the pipeline can trust.
 When: Once per new raw dataset or new data batch.
 Why: You only need to ingest again when data changes
+Owner: @Ram
 
 Smaller tasks:
 - Load image paths and labels from the raw dataset directory.
@@ -89,6 +90,7 @@ For one image, the metadata might look like:
 Goal: understand the structure of the dataset before deciding how to split, augment, or fine-tune the detector.
 When: Once per new dataset version, or when new data arrives.
 Why: Analysis is for understanding the dataset, not for every training run
+Owner: @Ram
 
 Smaller tasks:
 - Compute pedestrian count distribution per image.
@@ -102,6 +104,7 @@ Smaller tasks:
 Goal: define a split policy that keeps train, validation, and test distributions comparable.
 When: Once per dataset version, or whenever the dataset composition changes.
 Why: Splits should stay frozen during normal training runs
+Owner: @Ram, Kunal
 
 Smaller tasks:
 - Choose stratification keys, for example pedestrian count, scale bucket, camera source, lighting condition, or difficulty score.
@@ -112,6 +115,7 @@ Smaller tasks:
 ## 4. Stratified train/val/test split
 
 Goal: create stable train, validation, and test subsets from the raw analyzed dataset.
+Owner: @Ram, Kunal
 
 Smaller tasks:
 - Generate split files from the selected strategy.
@@ -121,6 +125,7 @@ Smaller tasks:
 ## 5. Deterministic preprocessing
 
 Goal: define input preparation that is identical between validation and inference, and compatible with training.
+Owner: @Lingjia
 
 Smaller tasks:
 - Convert images to RGB.
@@ -132,6 +137,7 @@ Smaller tasks:
 ## 6. Data augmentation
 
 Goal: expand robustness of the training data without corrupting label correctness.
+Owner: @Kunal, Ram
 
 Smaller tasks:
 - Add safe geometric augmentation such as flips, scale jitter, crop, and translation.
@@ -143,6 +149,7 @@ Smaller tasks:
 ## 7. Model training
 
 Goal: train a lightweight pedestrian detector with reproducible settings and checkpointing.
+Owner: @lingjia
 
 Smaller tasks:
 - Choose the detector baseline, such as YOLOv8n or YOLOv8s (suggested in project MobileNetV2, ResNet, EfficientNet)
@@ -153,6 +160,7 @@ Smaller tasks:
 ## 8. Validation and error analysis
 
 Goal: use validation not only for model selection but also for understanding failure modes.
+Owner: @lingjia
 
 Smaller tasks:
 - Evaluate validation mAP, precision, recall, and F1.
@@ -164,6 +172,7 @@ Smaller tasks:
 ## 9. Final test bench
 
 Goal: keep a final benchmark that is untouched during development and only used for the last unbiased check.
+Owner: @All
 
 Smaller tasks:
 - Run the final selected model on the frozen test split.
