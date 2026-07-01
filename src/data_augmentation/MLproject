@@ -1,0 +1,34 @@
+name: data_augmentation
+conda_env: conda.yaml
+
+entry_points:
+  main:
+    parameters:
+
+
+      source_root:
+        description: "Source dataset root containing images/ and annotations"
+        type: string
+
+
+
+
+      output_root:
+        description: "Output directory for augmented dataset"
+        type: string
+
+        default: "augmented_data"
+
+
+
+
+      augmentation_config:
+        description: "Dictionary specifying augmentation parameters (e.g., rotation, flipping, color jittering)"
+        type: dict
+
+        default: "{}"
+
+
+
+    command: >-
+      python run.py --source_root {source_root} --output_root {output_root} --augmentation_config {augmentation_config}

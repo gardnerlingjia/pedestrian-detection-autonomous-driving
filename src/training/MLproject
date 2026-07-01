@@ -1,0 +1,79 @@
+name: training
+conda_env: conda.yaml
+
+entry_points:
+  main:
+    parameters:
+
+
+      dataset_root:
+        description: "dataset root used for training"
+        type: string
+
+
+
+
+      model_name:
+        description: "Base Classification model name (e.g., yolo8n.pt)"
+        type: string
+
+        default: "yolo8n.pt"
+
+
+
+
+      run_name:
+        description: "Run name under output/runs"
+        type: string
+
+        default: "pedestrian_detection_xyz"
+
+
+
+
+      epochs:
+        description: "Number of training epochs"
+        type: float
+
+        default: "50"
+
+
+
+
+      imgsz:
+        description: "Input image size"
+        type: float
+
+        default: "640"
+
+
+
+
+      batch:
+        description: "Batch size (-1 enables AutoBatch)"
+        type: float
+
+        default: "-1"
+
+
+
+
+      device:
+        description: "GPU device index"
+        type: float
+
+        default: "0"
+
+
+
+
+      workers:
+        description: "Data loader workers"
+        type: float
+
+        default: "10"
+
+
+
+    command: >-
+      python run.py --dataset_root {dataset_root} --model_name {model_name} --run_name {run_name} --epochs {epochs} --imgsz {imgsz} --batch {batch} --device {device} --workers {workers}

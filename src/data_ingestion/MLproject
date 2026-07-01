@@ -1,0 +1,25 @@
+name: data_ingestion
+conda_env: conda.yaml
+
+entry_points:
+  main:
+    parameters:
+
+
+      url:
+        description: "URL to New set zip file"
+        type: string
+
+
+
+
+      output_root:
+        description: "Output directory for Ingested dataset"
+        type: string
+
+        default: "ingested_data"
+
+
+
+    command: >-
+      python run.py --url {url} --output_root {output_root}

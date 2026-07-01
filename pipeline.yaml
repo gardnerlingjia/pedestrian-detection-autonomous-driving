@@ -13,6 +13,21 @@ steps:
         type: str
         default: "ingested_data"
         description: "Output directory for Ingested dataset"
+  data_augmentation:
+    description: "Augment data as per requirement e.g., rotation, flipping, color jittering, etc."
+    arguments:
+      source_root:
+          type: str
+          required: true
+          description: "Source dataset root containing images/ and annotations"
+      output_root:
+          type: str
+          default: "augmented_data"
+          description: "Output directory for augmented dataset"
+      augmentation_config:
+          type: dict
+          default: {}
+          description: "Dictionary specifying augmentation parameters (e.g., rotation, flipping, color jittering)"
   split:
     description: "Split  dataset into train/val/test"
     arguments:
@@ -89,7 +104,7 @@ steps:
         description: "Data loader workers"
 
   inference:
-    description: "Run YOLO segmentation inference on any source (image dir, video file, webcam, RTSP stream) and save annotated output"
+    description: "Run Pedestrian Detection inference on source (image dir, video file, webcam, RTSP stream) and save annotated output"
     arguments:
       source:
         type: str
