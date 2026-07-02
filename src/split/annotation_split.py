@@ -304,42 +304,7 @@ def print_text_metric(label: str, value: str) -> None:
     print(f"{label:<45} {value}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description=(
-            "Compare image filenames in a folder against filenames listed in annotations.json."
-        )
-    )
-    parser.add_argument(
-        "--annotations",
-        type=Path,
-        default=DEFAULT_ANNOTATIONS,
-        help="Path to annotations.json",
-    )
-    parser.add_argument(
-        "--images-dir",
-        type=Path,
-        default=DEFAULT_IMAGES_DIR,
-        help="Path to folder containing image files",
-    )
-    parser.add_argument(
-        "--extensions",
-        nargs="+",
-        default=[".jpg", ".jpeg", ".png"],
-        help="Image file extensions to include",
-    )
-    parser.add_argument(
-        "--remove-empty-objects",
-        action="store_true",
-        help="Deprecated: empty-object entries are removed by default unless --check-only is used.",
-    )
-    parser.add_argument(
-        "--check-only",
-        action="store_true",
-        help="Only report issues without removing image entries that have an empty objects list.",
-    )
-
-    args = parser.parse_args()
+def go(args):
 
     if not args.annotations.exists():
         raise FileNotFoundError(f"Annotations file not found: {args.annotations}")
@@ -436,6 +401,45 @@ def main() -> None:
     print_metric("Remaining validation issues:", remaining_issues)
     print(f"Dataset ready for next stage: {'YES' if remaining_issues == 0 else 'NO'}")
 
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Compare image filenames in a folder against filenames listed in annotations.json."
+        )
+    )
+    parser.add_argument(
+        "--annotations",
+        type=Path,
+        default=DEFAULT_ANNOTATIONS,
+        help="Path to annotations.json",
+    )
+    parser.add_argument(
+        "--images-dir",
+        type=Path,
+        default=DEFAULT_IMAGES_DIR,
+        help="Path to folder containing image files",
+    )
+    parser.add_argument(
+        "--extensions",
+        nargs="+",
+        default=[".jpg", ".jpeg", ".png"],
+        help="Image file extensions to include",
+    )
+    parser.add_argument(
+        "--remove-empty-objects",
+        action="store_true",
+        help="Deprecated: empty-object entries are removed by default unless --check-only is used.",
+    )
+    parser.add_argument(
+        "--check-only",
+        action="store_true",
+        help="Only report issues without removing image entries that have an empty objects list.",
+    )
+
+    args = parser.parse_args()
+
+    go(args)
 
 if __name__ == "__main__":
     main()
