@@ -10,6 +10,17 @@ CLEAN_DATA_DIR = PROJECT_ROOT / "clean_data"
 CHECK_ANNOTATION_IMAGE_MAPPING_SCRIPT = CLEAN_DATA_DIR / "check_annotation_image_mapping.py"
 
 
+def abs_path(relative_path):
+    """Return an absolute path for a path relative to PROJECT_ROOT.
+
+    If `relative_path` is already absolute, it is returned resolved.
+    """
+    path = Path(relative_path).expanduser()
+    if path.is_absolute():
+        return path.resolve()
+    return (PROJECT_ROOT / path).resolve()
+
+
 def parse_bool(value):
     if isinstance(value, bool):
         return value

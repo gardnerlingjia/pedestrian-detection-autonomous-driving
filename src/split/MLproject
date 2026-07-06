@@ -4,10 +4,21 @@ conda_env: conda.yaml
 entry_points:
   main:
     parameters:
+      run_name:
+        description: "Pipeline group id propagated from the root orchestrator"
+        type: string
+        default: ""
 
 
-      source_root:
-        description: "Source  dataset root containing images/ and annotations"
+      annotations:
+        description: "Path to annotations.json from Source raw dataset"
+        type: string
+
+
+
+
+      images-dir:
+        description: "Path to folder containing raw dataset image files"
         type: string
 
 
@@ -58,7 +69,7 @@ entry_points:
 
 
 
-      image_exts:
+      extensions:
         description: "Comma-separated image extensions to include"
         type: string
 
@@ -67,8 +78,8 @@ entry_points:
 
 
 
-      use_stratified:
-        description: "Use stratified split with rare-class handling"
+      remove-empty-objects:
+        description: "Deprecated: empty-object entries are removed by default unless --check-only is used"
         type: string
 
         default: "True"
@@ -76,13 +87,13 @@ entry_points:
 
 
 
-      rare_threshold:
-        description: "Class frequency threshold treated as rare for stratified split"
-        type: float
+      check-only:
+        description: "Only report issues without removing image entries that have an empty objects list."
+        type: string
 
-        default: "20"
+        default: "True"
 
 
 
     command: >-
-      python run.py --source_root {source_root} --output_root {output_root} --train_ratio {train_ratio} --val_ratio {val_ratio} --test_ratio {test_ratio} --seed {seed} --image_exts {image_exts} --use_stratified {use_stratified} --rare_threshold {rare_threshold}
+      python run.py --run_name {run_name} --annotations {annotations} --images-dir {images-dir} --output_root {output_root} --train_ratio {train_ratio} --val_ratio {val_ratio} --test_ratio {test_ratio} --seed {seed} --extensions {extensions} --remove-empty-objects {remove-empty-objects} --check-only {check-only}
