@@ -112,6 +112,22 @@ Smaller tasks:
 - Check for near-duplicate leakage across splits.
 - Save split manifests as versioned files for reproducibility.
 
+Done!
+Dataset Analyzing:
+Checked the data Mapping between Images and Org Dataset
+Objects in Org DataSet are Valid or Not
+
+Cleaning:
+Removed the Empty Image/ No Valid Objects from Org Dataset
+Updated DataSet after clean
+
+Todo Dataset:
+Saperate Script for Dataset Cleaning
+Split based on the Object Classification
+Sub Group for Pedastrain
+Gray Area:
+Missing label in Image
+
 ## 4. Stratified train/val/test split
 
 Goal: create stable train, validation, and test subsets from the raw analyzed dataset.
