@@ -4,10 +4,6 @@ conda_env: conda.yaml
 entry_points:
   main:
     parameters:
-      run_name:
-        description: "Pipeline group id propagated from the root orchestrator"
-        type: string
-        default: ""
 
 
       url:
@@ -26,4 +22,4 @@ entry_points:
 
 
     command: >-
-      python run.py --run_name {run_name} --url {url} --output_root {output_root}
+      python run.py --url {url} --output_root {output_root}

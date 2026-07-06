@@ -4,10 +4,6 @@ conda_env: conda.yaml
 entry_points:
   main:
     parameters:
-      run_name:
-        description: "Pipeline group id propagated from the root orchestrator"
-        type: string
-        default: ""
 
 
       dataset_root:
@@ -80,4 +76,4 @@ entry_points:
 
 
     command: >-
-      python run.py --run_name {run_name} --dataset_root {dataset_root} --model_name {model_name} --run_name {run_name} --epochs {epochs} --imgsz {imgsz} --batch {batch} --device {device} --workers {workers}
+      python run.py --dataset_root {dataset_root} --model_name {model_name} --run_name {run_name} --epochs {epochs} --imgsz {imgsz} --batch {batch} --device {device} --workers {workers}
