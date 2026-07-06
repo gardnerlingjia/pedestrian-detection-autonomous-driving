@@ -1,0 +1,41 @@
+main:
+  steps: all
+  experiment_name: ml_pipeline_trial
+  project_name: pedestrian_detection
+  artifact_backend: dvc
+  mlflow_version: 2.14.1
+  dvc_remote: C:/Data/Repos/dvc/pedestrian_detection
+data_ingestion:
+  url: ''
+  output_root: ingested_data
+data_augmentation:
+  source_root: ''
+  output_root: augmented_data
+  augmentation_config: {}
+split:
+  annotations: 'Students/Student_Data/annotations.json'
+  images-dir: 'Students/Student_Data/images'
+  output_root: clean_data
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  seed: 42
+  extensions: .jpg,.jpeg,.png
+  remove-empty-objects: true
+  check-only: true
+training:
+  dataset_root: ''
+  model_name: yolo8n.pt
+  run_name: pedestrian_detection_xyz
+  epochs: 50
+  imgsz: 640
+  batch: -1
+  device: 0
+  workers: 10
+inference:
+  source: ''
+  output_dir: ''
+  model_path: ''
+  conf_threshold: 0.25
+  device: 0
+  font_scale: null
