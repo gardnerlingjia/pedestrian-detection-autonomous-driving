@@ -1,6 +1,6 @@
 main:
   steps: all
-  experiment_name: ml_pipeline_trial
+  experiment_name: dev
   project_name: pedestrian_detection
   artifact_backend: dvc
   mlflow_version: 2.14.1
