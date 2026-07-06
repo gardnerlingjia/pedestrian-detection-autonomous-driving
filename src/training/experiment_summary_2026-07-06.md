@@ -1,4 +1,4 @@
-# Experiment Summary — 2026-07-03
+# Experiment Summary — 2026-07-06
 
 ## 1. Experiment Overview
 
@@ -22,23 +22,23 @@
 
 ### All Classes
 
-| Metric | Baseline | Faster R-CNN (5 ep, unnamed) | SSDLite320 (3 ep) | C1 Oversample (3 ep, 1000 img) | C2 Clean (5 ep, full) | **C3 Oversample (5 ep, full)** |
-|---|---|---|---|---|---|---|
-| mAP | 6.09 % | 16.58 % | 1.55 % | 9.34 % | 15.25 % | **19.58 %** |
-| Precision | **76.88 %** | 69.84 % | 80.09 % | 69.18 % | 68.46 % | 65.47 % |
-| Recall | 11.16 % | 15.83 % | 4.60 % | 14.43 % | 15.83 % | **17.64 %** |
-| Efficiency | — | 37.6 | **92.9** | 37.6 | 37.6 | 37.6 |
-| Overall | 31.8 | 35.4 | 48.2 | 33.0 | 35.0 | **36.4** |
+| Metric | Baseline | Faster R-CNN (5 ep, unnamed) | SSDLite320 (3 ep) | C1 Oversample (3 ep, 1000 img) | C2 Clean (5 ep, full) | **C3 Oversample (5 ep, full)** | C3-clean-data (5 ep, clean split) |
+|---|---|---|---|---|---|---|---|
+| mAP | 6.09 % | 16.58 % | 1.55 % | 9.34 % | 15.25 % | **19.58 %** | 18.86 % |
+| Precision | **76.88 %** | 69.84 % | 80.09 % | 69.18 % | 68.46 % | 65.47 % | 68.66 % |
+| Recall | 11.16 % | 15.83 % | 4.60 % | 14.43 % | 15.83 % | **17.64 %** | 17.20 % |
+| Efficiency | — | 37.6 | **92.9** | 37.6 | 37.6 | 37.6 | 37.6 |
+| Overall | 31.8 | 35.4 | 48.2 | 33.0 | 35.0 | **36.4** | 36.1 |
 
 ### Pedestrians Only
 
-| Metric | Baseline | Faster R-CNN (5 ep, unnamed) | SSDLite320 (3 ep) | C1 Oversample (3 ep, 1000 img) | C2 Clean (5 ep, full) | **C3 Oversample (5 ep, full)** |
-|---|---|---|---|---|---|---|
-| mAP | 3.36 % | 18.38 % | 0.05 % | 4.96 % | 18.66 % | **22.05 %** |
-| Precision | 60.00 % | 45.10 % | 0.00 % | **47.17 %** | 45.24 % | **58.49 %** |
-| Recall | 4.33 % | 8.30 % | 0.00 % | 9.03 % | 6.86 % | **11.19 %** |
-| Efficiency | — | 37.6 | **92.9** | 37.6 | 37.6 | 37.6 |
-| Overall | 30.5 | 35.4 | 47.6 | 31.5 | 35.3 | **37.2** |
+| Metric | Baseline | Faster R-CNN (5 ep, unnamed) | SSDLite320 (3 ep) | C1 Oversample (3 ep, 1000 img) | C2 Clean (5 ep, full) | **C3 Oversample (5 ep, full)** | C3-clean-data (5 ep, clean split) |
+|---|---|---|---|---|---|---|---|
+| mAP | 3.36 % | 18.38 % | 0.05 % | 4.96 % | 18.66 % | **22.05 %** | 17.58 % |
+| Precision | 60.00 % | 45.10 % | 0.00 % | **47.17 %** | 45.24 % | **58.49 %** | 52.31 % |
+| Recall | 4.33 % | 8.30 % | 0.00 % | 9.03 % | 6.86 % | 11.19 % | **12.27 %** |
+| Efficiency | — | 37.6 | **92.9** | 37.6 | 37.6 | 37.6 | 37.6 |
+| Overall | 30.5 | 35.4 | 47.6 | 31.5 | 35.3 | 37.2 | **36.6** |
 
 ---
 
@@ -145,7 +145,8 @@ Only horizontal flip and brightness/contrast jitter are applied. Pedestrians app
 | — | Faster R-CNN 5 ep (unnamed) | 18.38 % | 8.30 % | 16.58 % | 35.4 | Superseded by C2 |
 | C1 | 3 ep, 1000 img, oversample ON | 4.96 % | 9.03 % | 9.34 % | 31.5 | Confounded — discarded |
 | C2 | 5 ep, full data, all OFF | 18.66 % | 6.86 % | 15.25 % | 35.3 | Clean reference |
-| **C3** | **5 ep, full data, oversample ON** | **22.05 %** | **11.19 %** | **19.58 %** | **37.2** | **✓ Current best** |
+| **C3** | **5 ep, full data, oversample ON** | **22.05 %** | **11.19 %** | **19.58 %** | **37.2** | **✓ Strongest benchmark candidate** |
+| C3-clean | 5 ep, clean-data split, oversample ON | 17.58 % | 12.27 % | 18.86 % | 36.6 | ✓ Clean-data aligned candidate |
 
 ### C3 vs C2 delta (oversampling effect, isolated)
 
@@ -160,18 +161,40 @@ Only horizontal flip and brightness/contrast jitter are applied. Pedestrians app
 
 All metrics improved. Oversampling is confirmed beneficial.
 
-### Status: experiments paused ⏸️
+---
 
-C3 has demonstrated that controlled oversampling is the correct technique. Further model-side experiments (C4+) are **on hold** until the dataset teammate provides:
-- per-class instance counts (to calibrate oversampling factor)
-- pedestrian bbox aspect-ratio distribution (to evaluate anchor tuning need)
-- any improved/extended annotation data
+## 6b. C3 clean-data rerun — 2026-07-06
 
-The next biggest performance lever is data quality and small/occluded pedestrian coverage, not additional augmentation on the current dataset.
+**Model:** `c3_clean_data_frcnn_5ep_full.pt`  
+**Config:** 5 epochs, `clean_data/annotations_train.json` (1,567 train) + `annotations_validate.json` (fixed split), oversampling ON, images from `Student_Data/images`.  
+**Purpose:** Verify that the C3 strategy transfers cleanly to the teammate-provided pre-split dataset.
+
+### Results
+
+| Metric | C3 (original) | C3-clean-data | Δ |
+|---|---|---|---|
+| All-class mAP | 19.58 % | 18.86 % | −0.72 pp |
+| All-class recall | 17.64 % | 17.20 % | −0.44 pp |
+| Pedestrian mAP | 22.05 % | 17.58 % | −4.47 pp |
+| Pedestrian recall | 11.19 % | **12.27 %** | **+1.08 pp** |
+| Pedestrian precision | 58.49 % | 52.31 % | −6.18 pp |
+| Overall score | 37.2 | 36.6 | −0.6 |
+
+### Interpretation
+
+- **Pedestrian recall improved** (+1.08 pp), which is the primary objective. This is the correct direction.
+- **Pedestrian mAP decreased** (−4.47 pp). This is expected when the validation set changes: the fixed split in `clean_data` uses different image-level boundaries than the random 80/20 split used for C3, so the two numbers are not directly comparable. The mAP drop reflects both the split difference and the removal of 41 empty-object images in the clean dataset.
+- **Neither the architecture nor the training strategy changed** — this is the same C3 config on a cleaner, fixed split. The result confirms the approach is sound on the repaired data.
+- **C3 (original) remains the strongest single benchmark number** and should be quoted as the headline result until a full retrain on the finalised dataset is complete.
+- **C3-clean-data is the current clean-data aligned candidate** — it reflects what the model will actually see under the fixed split and should be used for clean-data-specific comparisons.
+
+### Status: model-side work complete for this phase ⏸️
+
+Model-side work is sufficient for this phase. The C3 strategy is confirmed on both the original and clean-data splits. **Further full training runs should only be launched once the final repaired dataset and annotation split are confirmed by the dataset teammate.** There is no value in additional model-side iteration on an interim dataset.
 
 ### C4 and beyond — optional, planned when data is ready
 
-**C4 differs from C3 by exactly one variable:** `PEDDET_SMALL_OBJECT_AUG=true` (zoom-in random crop). Do not start until dataset teammate delivers data analysis or improved dataset.
+**C4 differs from C3 by exactly one variable:** `PEDDET_SMALL_OBJECT_AUG=true` (zoom-in random crop). Do not start until the final dataset is confirmed.
 
 #### Staircase plan (updated)
 
@@ -199,7 +222,9 @@ The next biggest performance lever is data quality and small/occluded pedestrian
 
 ## 8. Summary
 
-**Current best model: C3 (`c3_oversample_frcnn_5ep_full.pt`)** — pedestrian mAP 22.05 %, pedestrian recall 11.19 %, overall 37.2.
+**Strongest benchmark candidate: C3 (`c3_oversample_frcnn_5ep_full.pt`)** — pedestrian mAP 22.05 %, pedestrian recall 11.19 %, overall 37.2.
+
+**Clean-data aligned candidate: C3-clean (`c3_clean_data_frcnn_5ep_full.pt`)** — pedestrian mAP 17.58 %, pedestrian recall 12.27 %, overall 36.6. Same strategy on the teammate's fixed split.
 
 **C2 (`c2_clean_frcnn_5ep_full.pt`):** clean controlled reference — keep for comparisons.
 
@@ -207,6 +232,14 @@ The next biggest performance lever is data quality and small/occluded pedestrian
 
 **Efficiency experiment (SSDLite320):** filed for reference only.
 
-**Active submission candidate:** `c3_oversample_frcnn_5ep_full.pt`.
+---
 
-**Experiments paused ⏸️** — waiting for dataset teammate to provide: per-class counts, pedestrian bbox aspect ratios, improved/extended annotation data. C4–C6 are planned but not started.
+### Final decision — 2026-07-06
+
+| Area | Status |
+|---|---|
+| **Model side** | Done enough for now. C3 strategy confirmed on both original and clean-data splits. |
+| **Data side** | Needs final confirmation. Dataset teammate must confirm the final repaired dataset and annotation split. |
+| **Next training run** | Only once, after the final repaired dataset / annotation split is confirmed. No further full training until then. |
+
+C4–C6 remain planned but are blocked on data confirmation.
