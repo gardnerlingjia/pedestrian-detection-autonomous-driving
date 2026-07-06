@@ -1,13 +1,6 @@
 import argparse
-from pathlib import Path
-
 
 NULL_TOKENS = {"", "null", "none"}
-
-SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent
-CLEAN_DATA_DIR = PROJECT_ROOT / "clean_data"
-CHECK_ANNOTATION_IMAGE_MAPPING_SCRIPT = CLEAN_DATA_DIR / "check_annotation_image_mapping.py"
 
 
 def parse_bool(value):

@@ -4,6 +4,10 @@ conda_env: conda.yaml
 entry_points:
   main:
     parameters:
+      run_name:
+        description: "Pipeline group id propagated from the root orchestrator"
+        type: string
+        default: ""
 
 
       source:
@@ -50,4 +54,4 @@ entry_points:
 
 
     command: >-
-      python run.py --source {source} --output_dir {output_dir} --model_path {model_path} --conf_threshold {conf_threshold} --device {device} --font_scale {font_scale}
+      python run.py --run_name {run_name} --source {source} --output_dir {output_dir} --model_path {model_path} --conf_threshold {conf_threshold} --device {device} --font_scale {font_scale}

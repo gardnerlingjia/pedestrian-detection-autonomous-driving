@@ -29,52 +29,44 @@ steps:
           default: {}
           description: "Dictionary specifying augmentation parameters (e.g., rotation, flipping, color jittering)"
   split:
-    description: "Split  dataset into train/val/test annotations file"
+    description: "Split  dataset into train/val/test"
     arguments:
-      annotations:
+      source_root:
         type: str
         required: true
-        description: "Path to annotations.json from Source raw dataset"
-      images-dir:
-        type: str
-        required: true
-        description: "Path to folder containing raw dataset image files"
+        description: "Source  dataset root containing images/ and annotations"
       output_root:
         type: str
         default: "training_data"
         description: "Output split dataset root"
       train_ratio:
         type: float
-        required: false
         default: 0.8
         description: "Training split ratio"
       val_ratio:
         type: float
-        required: false
         default: 0.1
         description: "Validation split ratio"
       test_ratio:
         type: float
-        required: false
         default: 0.1
         description: "Test split ratio"
       seed:
         type: int
-        required: false
         default: 42
         description: "Random seed"
-      extensions:
+      image_exts:
         type: str
         default: ".jpg,.jpeg,.png"
         description: "Comma-separated image extensions to include"
-      remove-empty-objects:
+      use_stratified:
         type: bool
         default: true
-        description: "Deprecated: empty-object entries are removed by default unless --check-only is used"
-      check-only:
-        type: bool
-        default: true
-        description: "Only report issues without removing image entries that have an empty objects list."
+        description: "Use stratified split with rare-class handling"
+      rare_threshold:
+        type: int
+        default: 20
+        description: "Class frequency threshold treated as rare for stratified split"
   training:
     description: "Train and evaluate Pedestrian detection model"
     arguments:
