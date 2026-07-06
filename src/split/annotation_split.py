@@ -5,6 +5,7 @@ import random
 from pathlib import Path
 from typing import Iterable, List, Set, Tuple
 
+from shared.helpers import abs_path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent
@@ -306,31 +307,34 @@ def print_text_metric(label: str, value: str) -> None:
 
 def go(args):
 
-    if not args.annotations.exists():
-        raise FileNotFoundError(f"Annotations file not found: {args.annotations}")
-    if not args.images_dir.exists():
-        raise FileNotFoundError(f"Images folder not found: {args.images_dir}")
-    if not args.images_dir.is_dir():
-        raise NotADirectoryError(f"Images path is not a directory: {args.images_dir}")
+    annot_path = abs_path(Path(args.annotations))
+    image_dir_path = abs_path(Path(args.images_dir))
 
-    pre_clean_annotation_names = collect_annotation_filenames(args.annotations)
-    image_names = collect_image_files(args.images_dir, args.extensions)
+    if not annot_path.exists():
+        raise FileNotFoundError(f"Annotations file not found: {annot_path}")
+    if not image_dir_path.exists():
+        raise FileNotFoundError(f"Images folder not found: {image_dir_path}")
+    if not image_dir_path.is_dir():
+        raise NotADirectoryError(f"Images path is not a directory: {image_dir_path}")
+
+    pre_clean_annotation_names = collect_annotation_filenames(annot_path)
+    image_names = collect_image_files(image_dir_path, args.extensions)
 
     should_remove_empty_objects = not args.check_only
 
     removed_filenames: List[str] = []
     if should_remove_empty_objects:
         removed_filenames = remove_images_with_empty_objects(
-            args.annotations,
+            annot_path,
             pre_clean_image_count=len(image_names),
             pre_clean_annotation_count=len(pre_clean_annotation_names),
         )
 
-    annotation_names = collect_annotation_filenames(args.annotations)
-    annotation_categories = collect_annotation_categories(args.annotations)
-    annotation_info = load_annotation_info(args.annotations)
+    annotation_names = collect_annotation_filenames(annot_path)
+    annotation_categories = collect_annotation_categories(annot_path)
+    annotation_info = load_annotation_info(annot_path)
     empty_objects_filenames, missing_objects_filenames, missing_category_records = validate_annotation_objects(
-        args.annotations
+        annot_path
     )
 
     not_mapped_in_annotations = image_names - annotation_names
@@ -338,8 +342,8 @@ def go(args):
 
     print("Medallion Architecture Data Quality Report")
     print("=" * 42)
-    print(f"Annotations file: {args.annotations}")
-    print(f"Images folder:    {args.images_dir}")
+    print(f"Annotations file: {annot_path}")
+    print(f"Images folder:    {image_dir_path}")
 
     print("\n[Bronze] Raw Inventory Layer")
     print("-" * 28)
@@ -368,8 +372,8 @@ def go(args):
         print_list_section("Filenames with EMPTY objects list", empty_objects_filenames)
     print_list_section("Object entries with missing category", missing_category_records)
 
-    generate_split_manifests(args.annotations)
-    split_summaries = load_split_summaries(args.annotations.parent)
+    generate_split_manifests(annot_path)
+    split_summaries = load_split_summaries(annot_path.parent)
 
     print("\n[Gold] Curated Output Layer")
     print("-" * 27)

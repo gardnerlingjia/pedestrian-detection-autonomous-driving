@@ -25,7 +25,7 @@ _bootstrap_project_root()
 from shared.mlflow_utils import configure_project_mlflow
 
 from shared.helpers import parse_bool, abs_path
-
+import annotation_split as split
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
 logger = logging.getLogger()
@@ -44,11 +44,7 @@ def go(args):
         # subprocess.run(["dvc", "pull", "<input_path>.dvc"], check=True)
         # mlflow.set_tag("input_artifact", input_artifact_path)
 
-        logger.info("Running split step with the following arguments: %s", args)
-        annot_path = abs_path(Path(args.annotations))
-        image_dir = abs_path(Path(args.images_dir))
-        logger.info(f"Annotation File {annot_path} exist: {annot_path.is_file()}")
-        logger.info(f"Image Folder Dir {image_dir} exist: {image_dir.is_dir()}")
+        split.go(args)
 
         # --- Log metrics / params (MLflow tracking) ---
         # mlflow.log_param("key", value)
