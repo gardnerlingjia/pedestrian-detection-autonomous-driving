@@ -11,7 +11,8 @@
 # the matching index URL before the rest:
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 
---extra-index-url https://download.pytorch.org/whl/cpu
+#--extra-index-url https://download.pytorch.org/whl/cpu For only CPU usage use this
+--extra-index-url https://download.pytorch.org/whl/cu126 # For GPU usage (CUDA 12.6).
 torch>=2.6,<2.9
 torchvision>=0.21,<0.24
 numpy>=1.26
