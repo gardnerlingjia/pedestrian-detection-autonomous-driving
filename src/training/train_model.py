@@ -42,8 +42,6 @@ from torch.utils.data import Dataset, DataLoader
 
 import argparse
 
-from shared.helpers import abs_path
-
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 from detection_utils import build_model, build_ssdlite_model, category_to_label, count_params, PEDESTRIAN_LABELS  # noqa: E402
@@ -225,11 +223,11 @@ def go(args):
     UNFREEZE_EPOCH = args.unfreeze_epoch
     VALIDATION_SPLIT = args.validation_split
 
-    DATA_DIR = abs_path(args.data_dir)
-    TRAIN_ANNOTATIONS = abs_path(args.train_annotations)
-    VAL_ANNOTATIONS = abs_path(args.val_annotations)
-    IMAGES_DIR = abs_path(args.images_dir)
-    OUTPUT_MODEL_PATH = Path(args.output_model_path)
+    DATA_DIR = Path(args.data_dir).resolve()
+    TRAIN_ANNOTATIONS = args.train_annotations   # must stay a plain filename, not an abs path
+    VAL_ANNOTATIONS = args.val_annotations         # must stay a plain filename, not an abs path
+    IMAGES_DIR = Path(args.images_dir).resolve()
+    OUTPUT_MODEL_PATH = Path(args.output_model_path).resolve()
 
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -473,7 +471,6 @@ def go(args):
     """)
 
 
-SCRIPT_DIR = Path(__file__).resolve().parent
 
 def str2bool(v):
     if isinstance(v, bool):
