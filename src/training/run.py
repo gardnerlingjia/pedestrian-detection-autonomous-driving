@@ -46,18 +46,22 @@ def go(args):
         # subprocess.run(["dvc", "pull", "<input_path>.dvc"], check=True)
         # mlflow.set_tag("input_artifact", input_artifact_path)
 
-        training.go(args)
+        model, weights = training.go(args)
 
         # --- Log metrics / params (MLflow tracking) ---
         # mlflow.log_param("key", value)
         # mlflow.log_metric("metric", value)
 
         # --- Track and push output artifact (DVC) ---
-        # output_artifact_path = "<output_path>"
         # subprocess.run(["dvc", "add", output_artifact_path], check=True)
         # subprocess.run(["dvc", "push"], check=True)
         # mlflow.set_tag("output_artifact", output_artifact_path)
-        # mlflow.log_artifact(output_artifact_path)
+        mlflow.pytorch.log_model(
+            pytorch_model=model,
+            artifact_path="pedestrian_detection_model",
+            registered_model_name=args.model_name,
+        )
+        mlflow.log_artifact(weights, artifact_path="trained_model/checkpoints")
 
         pass
 
