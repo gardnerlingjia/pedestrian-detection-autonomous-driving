@@ -471,7 +471,7 @@ def go(args):
       - Increase BATCH_SIZE if you have GPU memory to spare
     {'='*70}
     """)
-    return model_file
+    return model, model_file
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
