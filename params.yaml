@@ -24,14 +24,22 @@ split:
   remove-empty-objects: true
   check-only: true
 training:
-  dataset_root: ''
-  model_name: yolo8n.pt
-  run_name: pedestrian_detection_xyz
-  epochs: 50
-  imgsz: 640
-  batch: -1
-  device: 0
-  workers: 10
+  random_seed: 42
+  batch_size: 4
+  epochs: 1
+  learning_rate: 0.005
+  max_images: 100
+  model_name: frcnn_mobilenet
+  oversample_peds: false
+  small_object_aug: false
+  unfreeze_backbone: false
+  unfreeze_epoch: 1
+  validation_split: 0.2
+  data_dir: 'Students/Student_Data'
+  train_annotations: 'clean_data/annotations_train.json'
+  val_annotations: 'clean_data/annotations_validate.json'
+  images_dir: 'Students/Student_Data/images'
+  output_model_path: 'Students/Models'
 inference:
   source: ''
   output_dir: ''
