@@ -4,29 +4,26 @@ conda_env: conda.yaml
 entry_points:
   main:
     parameters:
-
-
-      dataset_root:
-        description: "dataset root used for training"
-        type: string
-
-
-
-
-      model_name:
-        description: "Base Classification model name (e.g., yolo8n.pt)"
-        type: string
-
-        default: "yolo8n.pt"
-
-
-
-
       run_name:
-        description: "Run name under output/runs"
+        description: "Pipeline group id propagated from the root orchestrator"
         type: string
+        default: ""
 
-        default: "pedestrian_detection_xyz"
+
+      random_seed:
+        description: "Random seed for reproducibility"
+        type: float
+
+        default: "42"
+
+
+
+
+      batch_size:
+        description: "Batch size"
+        type: float
+
+        default: "4"
 
 
 
@@ -35,31 +32,22 @@ entry_points:
         description: "Number of training epochs"
         type: float
 
-        default: "50"
+        default: "15"
 
 
 
 
-      imgsz:
-        description: "Input image size"
+      learning_rate:
+        description: "Optimizer learning rate"
         type: float
 
-        default: "640"
+        default: "0.005"
 
 
 
 
-      batch:
-        description: "Batch size (-1 enables AutoBatch)"
-        type: float
-
-        default: "-1"
-
-
-
-
-      device:
-        description: "GPU device index"
+      max_images:
+        description: "Maximum number of images to use, 0 means all images"
         type: float
 
         default: "0"
@@ -67,13 +55,119 @@ entry_points:
 
 
 
-      workers:
-        description: "Data loader workers"
+      model_name:
+        description: "Detection model name: frcnn_mobilenet or ssdlite320"
+        type: string
+
+        default: "frcnn_mobilenet"
+
+
+
+
+      run_name:
+        description: "Optional custom output prefix or run name"
+        type: string
+
+        default: ""
+
+
+
+
+      oversample_peds:
+        description: "Enable pedestrian oversampling to reduce class imbalance"
+        type: string
+
+        default: "False"
+
+
+
+
+      small_object_aug:
+        description: "Enable augmentation targeted at small pedestrian objects"
+        type: string
+
+        default: "False"
+
+
+
+
+      unfreeze_backbone:
+        description: "Whether to unfreeze the model backbone during training"
+        type: string
+
+        default: "False"
+
+
+
+
+      unfreeze_epoch:
+        description: "1-based epoch at which the backbone is unfrozen"
         type: float
 
-        default: "10"
+        default: "3"
+
+
+
+
+      validation_split:
+        description: "Validation split used when the dataset is not pre-split"
+        type: float
+
+        default: "0.2"
+
+
+
+
+      data_dir:
+        description: "Dataset root directory"
+        type: string
+
+
+
+
+      train_annotations:
+        description: "Training annotation filename inside data_dir; when set with val_annotations, pre-split mode is used"
+        type: string
+
+        default: ""
+
+
+
+
+      val_annotations:
+        description: "Validation annotation filename inside data_dir; when set with train_annotations, pre-split mode is used"
+        type: string
+
+        default: ""
+
+
+
+
+      images_dir:
+        description: "Optional override for the images directory; defaults to data_dir/images"
+        type: string
+
+        default: ""
+
+
+
+
+      output_model_path:
+        description: "Directory where trained model checkpoints are saved"
+        type: string
+
+        default: "Models"
+
+
+
+
+      device:
+        description: "Device selection: auto, cpu, cuda, or specific cuda device such as cuda:0"
+        type: string
+
+        default: "auto"
 
 
 
     command: >-
-      python run.py --dataset_root {dataset_root} --model_name {model_name} --run_name {run_name} --epochs {epochs} --imgsz {imgsz} --batch {batch} --device {device} --workers {workers}
+      python run.py --run_name {run_name} --random_seed {random_seed} --batch_size {batch_size} --epochs {epochs} --learning_rate {learning_rate} --max_images {max_images} --model_name {model_name} --run_name {run_name} --oversample_peds {oversample_peds} --small_object_aug {small_object_aug} --unfreeze_backbone {unfreeze_backbone} --unfreeze_epoch {unfreeze_epoch} --validation_split {validation_split} --data_dir {data_dir} --train_annotations {train_annotations} --val_annotations {val_annotations} --images_dir {images_dir} --output_model_path {output_model_path} --device {device}

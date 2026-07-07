@@ -76,40 +76,80 @@ steps:
         default: true
         description: "Only report issues without removing image entries that have an empty objects list."
   training:
-    description: "Train and evaluate Pedestrian detection model"
+    description: "Train and evaluate pedestrian detection model"
     arguments:
-      dataset_root:
-        type: str
-        required: true
-        description: "dataset root used for training"
-      model_name:
-        type: str
-        default: "yolo8n.pt"
-        description: "Base Classification model name (e.g., yolo8n.pt)"
-      run_name:
-        type: str
-        default: "pedestrian_detection_xyz"
-        description: "Run name under output/runs"
+      random_seed:
+        type: int
+        default: 42
+        description: "Random seed for reproducibility"
+      batch_size:
+        type: int
+        default: 4
+        description: "Batch size"
       epochs:
         type: int
-        default: 50
+        default: 15
         description: "Number of training epochs"
-      imgsz:
-        type: int
-        default: 640
-        description: "Input image size"
-      batch:
-        type: int
-        default: -1
-        description: "Batch size (-1 enables AutoBatch)"
-      device:
+      learning_rate:
+        type: float
+        default: 0.005
+        description: "Optimizer learning rate"
+      max_images:
         type: int
         default: 0
-        description: "GPU device index"
-      workers:
+        description: "Maximum number of images to use, 0 means all images"
+      model_name:
+        type: str
+        default: "frcnn_mobilenet"
+        description: "Detection model name: frcnn_mobilenet or ssdlite320"
+      run_name:
+        type: str
+        default: ""
+        description: "Optional custom output prefix or run name"
+      oversample_peds:
+        type: bool
+        default: false
+        description: "Enable pedestrian oversampling to reduce class imbalance"
+      small_object_aug:
+        type: bool
+        default: false
+        description: "Enable augmentation targeted at small pedestrian objects"
+      unfreeze_backbone:
+        type: bool
+        default: false
+        description: "Whether to unfreeze the model backbone during training"
+      unfreeze_epoch:
         type: int
-        default: 10
-        description: "Data loader workers"
+        default: 3
+        description: "1-based epoch at which the backbone is unfrozen"
+      validation_split:
+        type: float
+        default: 0.2
+        description: "Validation split used when the dataset is not pre-split"
+      data_dir:
+        type: str
+        required: true
+        description: "Dataset root directory"
+      train_annotations:
+        type: str
+        default: ""
+        description: "Training annotation filename inside data_dir; when set with val_annotations, pre-split mode is used"
+      val_annotations:
+        type: str
+        default: ""
+        description: "Validation annotation filename inside data_dir; when set with train_annotations, pre-split mode is used"
+      images_dir:
+        type: str
+        default: ""
+        description: "Optional override for the images directory; defaults to data_dir/images"
+      output_model_path:
+        type: str
+        default: "Models"
+        description: "Directory where trained model checkpoints are saved"
+      device:
+        type: str
+        default: "auto"
+        description: "Device selection: auto, cpu, cuda, or specific cuda device such as cuda:0"
 
   inference:
     description: "Run Pedestrian Detection inference on source (image dir, video file, webcam, RTSP stream) and save annotated output"
