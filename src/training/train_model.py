@@ -229,7 +229,7 @@ def go(args):
     TRAIN_ANNOTATIONS = abs_path(args.train_annotations)
     VAL_ANNOTATIONS = abs_path(args.val_annotations)
     IMAGES_DIR = abs_path(args.images_dir)
-    OUTPUT_MODEL_PATH = Path(args.output_model_path)
+    OUTPUT_MODEL_PATH = abs_path(args.output_model_path)
 
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -437,8 +437,8 @@ def go(args):
         # ------------------------------------------------------------------
         OUTPUT_MODEL_PATH.mkdir(parents=True, exist_ok=True)
         model.eval()
-        _ckpt_latest = OUTPUT_MODEL_PATH / f"{_ckpt_prefix}_latest.pt"
-        _ckpt_epoch  = OUTPUT_MODEL_PATH / f"{_ckpt_prefix}_epoch_{epoch+1:02d}.pt"
+        _ckpt_latest = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_latest.pt"
+        _ckpt_epoch  = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_epoch_{epoch+1:02d}.pt"
         torch.save(model.cpu(), _ckpt_latest)
         torch.save(model.cpu(), _ckpt_epoch)
         model.to(DEVICE)   # move back for next epoch
@@ -451,7 +451,7 @@ def go(args):
     # ============================================================================
     print("\n" + "="*70 + "\nSTEP 5: SAVING FINAL MODEL\n" + "="*70)
     OUTPUT_MODEL_PATH.mkdir(parents=True, exist_ok=True)
-    model_file = OUTPUT_MODEL_PATH / f"{_ckpt_prefix}.pt"
+    model_file = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_final.pt"
     model.eval()
     torch.save(model.cpu(), model_file)
     print(f"[OK] Saved {model_file} ({model_file.stat().st_size/1024/1024:.1f} MB)")
@@ -471,6 +471,7 @@ def go(args):
       - Increase BATCH_SIZE if you have GPU memory to spare
     {'='*70}
     """)
+    return model_file
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
