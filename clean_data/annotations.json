@@ -3,13 +3,9 @@
     "description": "Student Dataset - Extracted from BDD100K",
     "version": "1.0",
     "year": 2026,
-    "total_images": 1959,
+    "total_images": 2000,
     "random_seed": 42,
-    "source": "bdd100k",
-    "pre_clean_image_files_count": 2000,
-    "pre_clean_mapped_annotations_count": 2000,
-    "post_clean_mapped_annotations_count": 1959,
-    "removed_empty_objects_count": 41
+    "source": "bdd100k"
   },
   "images": [
     {
@@ -11926,6 +11922,12 @@
       ]
     },
     {
+      "image_id": 78,
+      "filename": "d13f9323-5104e32f.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 79,
       "filename": "c926408d-8de795c6.jpg",
       "split": "val",
@@ -14116,6 +14118,12 @@
       ]
     },
     {
+      "image_id": 91,
+      "filename": "dfd0b1d8-a92a3cf5.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 92,
       "filename": "c58d52cb-63d66bf4.jpg",
       "split": "val",
@@ -14587,6 +14595,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 94,
+      "filename": "d350d794-82f80df0.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 95,
@@ -24743,6 +24757,12 @@
       ]
     },
     {
+      "image_id": 148,
+      "filename": "cd35ea13-f49ee278.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 149,
       "filename": "c4d25f00-b6658057.jpg",
       "split": "val",
@@ -27686,6 +27706,12 @@
       ]
     },
     {
+      "image_id": 167,
+      "filename": "e13ffec9-0f52f6a3.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 168,
       "filename": "c787a6cc-5bd5e933.jpg",
       "split": "val",
@@ -27896,6 +27922,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 170,
+      "filename": "e78d0e8f-b6434098.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 171,
@@ -34896,6 +34928,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 208,
+      "filename": "f90d05c3-716ec96f.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 209,
@@ -45113,6 +45151,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 271,
+      "filename": "fb3bf7af-962f5073.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 272,
@@ -61245,6 +61289,12 @@
       ]
     },
     {
+      "image_id": 352,
+      "filename": "da4124ce-bd20b6cc.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 353,
       "filename": "c9172da6-c3a38f22.jpg",
       "split": "val",
@@ -66818,6 +66868,12 @@
       ]
     },
     {
+      "image_id": 388,
+      "filename": "f5bab8c9-edb6d905.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 389,
       "filename": "b39fe3cd-12217985.jpg",
       "split": "val",
@@ -67235,6 +67291,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 391,
+      "filename": "e434327d-49f9c2cd.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 392,
@@ -70294,6 +70356,12 @@
       ]
     },
     {
+      "image_id": 407,
+      "filename": "cffd8564-379b6e7e.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 408,
       "filename": "ba70dfe3-23dc1691.jpg",
       "split": "val",
@@ -72741,6 +72809,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 421,
+      "filename": "dd08ef0d-1465d53b.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 422,
@@ -76571,6 +76645,12 @@
       ]
     },
     {
+      "image_id": 443,
+      "filename": "cb8b28d3-ab96a5fc.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 444,
       "filename": "c8111dda-1a7dded7.jpg",
       "split": "val",
@@ -78770,6 +78850,12 @@
       ]
     },
     {
+      "image_id": 456,
+      "filename": "e3679ea3-59fa8ec7.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 457,
       "filename": "b555a636-270a146b.jpg",
       "split": "val",
@@ -79248,6 +79334,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 460,
+      "filename": "5f9e9266-78dac9cc.jpg",
+      "split": "train",
+      "objects": []
     },
     {
       "image_id": 461,
@@ -82729,6 +82821,12 @@
       ]
     },
     {
+      "image_id": 481,
+      "filename": "f4cfb17b-57eba990.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 482,
       "filename": "bcaf73c1-838a8ff1.jpg",
       "split": "val",
@@ -83595,6 +83693,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 489,
+      "filename": "5dc66059-52bfaff7.jpg",
+      "split": "train",
+      "objects": []
     },
     {
       "image_id": 490,
@@ -112328,6 +112432,12 @@
       ]
     },
     {
+      "image_id": 664,
+      "filename": "cb2fe290-8786cd14.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 665,
       "filename": "46c5b118-58111437.jpg",
       "split": "train",
@@ -113750,6 +113860,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 673,
+      "filename": "efa0b075-f248affb.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 674,
@@ -118641,6 +118757,12 @@
       ]
     },
     {
+      "image_id": 700,
+      "filename": "defdbb7e-08229ec4.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 701,
       "filename": "829d2980-0ea0d0b8.jpg",
       "split": "train",
@@ -122531,6 +122653,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 726,
+      "filename": "e3c67553-46103578.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 727,
@@ -163707,6 +163835,12 @@
       ]
     },
     {
+      "image_id": 948,
+      "filename": "f010b38e-3334c571.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 949,
       "filename": "949d4285-992e65cc.jpg",
       "split": "train",
@@ -167112,6 +167246,12 @@
       ]
     },
     {
+      "image_id": 970,
+      "filename": "f5bebe63-1297e0d2.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 971,
       "filename": "b931fe93-614568d3.jpg",
       "split": "val",
@@ -167806,6 +167946,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 974,
+      "filename": "eddeff8c-3e26198f.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 975,
@@ -169361,6 +169507,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 985,
+      "filename": "f8284e36-08ff9271.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 986,
@@ -180007,6 +180159,12 @@
       ]
     },
     {
+      "image_id": 1046,
+      "filename": "d8571abb-ef443a2d.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1047,
       "filename": "b38b8783-9cc1ad04.jpg",
       "split": "val",
@@ -189814,6 +189972,12 @@
       ]
     },
     {
+      "image_id": 1098,
+      "filename": "f04908c8-98afe20c.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1099,
       "filename": "beaae4eb-e874663f.jpg",
       "split": "val",
@@ -193428,6 +193592,12 @@
       ]
     },
     {
+      "image_id": 1119,
+      "filename": "dae569ed-7ff45e8a.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1120,
       "filename": "bd026bc5-9418706c.jpg",
       "split": "val",
@@ -196655,6 +196825,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1139,
+      "filename": "cf32cfc4-b2cebbbf.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1140,
@@ -206170,6 +206346,12 @@
       ]
     },
     {
+      "image_id": 1194,
+      "filename": "f63c57ca-b1b757e7.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1195,
       "filename": "c6406d76-4b7872d2.jpg",
       "split": "val",
@@ -208178,6 +208360,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1207,
+      "filename": "d67b6ad6-978d7a2e.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1208,
@@ -210663,6 +210851,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1221,
+      "filename": "f211ce8b-36dd3930.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1222,
@@ -217577,6 +217771,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1257,
+      "filename": "e9ca55de-db9aa7d2.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1258,
@@ -228806,6 +229006,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1318,
+      "filename": "cc9b85b6-23139590.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1319,
@@ -242248,6 +242454,12 @@
       ]
     },
     {
+      "image_id": 1394,
+      "filename": "e24496e0-64bb73a1.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1395,
       "filename": "c3884826-d8789adb.jpg",
       "split": "val",
@@ -253816,6 +254028,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1460,
+      "filename": "e048de5e-4004a794.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1461,
@@ -276269,6 +276487,12 @@
       ]
     },
     {
+      "image_id": 1589,
+      "filename": "eec60c4d-ac90ac35.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1590,
       "filename": "b1f0efd9-37a14dda.jpg",
       "split": "val",
@@ -293313,6 +293537,12 @@
       ]
     },
     {
+      "image_id": 1699,
+      "filename": "e04f97ae-de0b1b9c.jpg",
+      "split": "test",
+      "objects": []
+    },
+    {
       "image_id": 1700,
       "filename": "c4ee0cc4-b7af9602.jpg",
       "split": "val",
@@ -304250,6 +304480,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1761,
+      "filename": "dfbc67b0-8b494a7e.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1762,
@@ -329854,6 +330090,12 @@
           }
         }
       ]
+    },
+    {
+      "image_id": 1911,
+      "filename": "e6ed8bb7-6a3fd2f8.jpg",
+      "split": "test",
+      "objects": []
     },
     {
       "image_id": 1912,
