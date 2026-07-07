@@ -37,7 +37,7 @@ def go(args):
 
 
     with mlflow.start_run(run_name=args.run_name or None):
-        mlflow.set_tag("step_name", "split")
+        mlflow.set_tag("component_name", "split")
         mlflow.set_tag("pipeline_group_id", args.run_name or "")
         # --- Pull input artifact (DVC) ---
         # input_artifact_path = "<input_path>"
