@@ -5,11 +5,13 @@ import logging
 import os
 from pathlib import Path
 from typing import Iterator, Optional
+from urllib.parse import urlparse
 
 import mlflow
 
 
 DEFAULT_TRACKING_DB = "mlflow.db"
+logger = logging.getLogger(__name__)
 
 
 def sqlite_tracking_uri(db_path: str | Path) -> str:
@@ -17,24 +19,59 @@ def sqlite_tracking_uri(db_path: str | Path) -> str:
     return f"sqlite:///{Path(db_path).resolve().as_posix()}"
 
 
+def _resolve_tracking_uri(
+    project_root: Path,
+    tracking_db_name: str,
+    tracking_uri: Optional[str],
+) -> str:
+    """Resolve tracking URI from explicit value, env var, or local SQLite fallback."""
+    raw_uri = (tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or "").strip()
+    if not raw_uri:
+        return sqlite_tracking_uri(project_root / tracking_db_name)
+
+    # Keep explicit URI values (e.g., https://... for DagsHub, sqlite:///..., file:///...).
+    if "://" in raw_uri:
+        return raw_uri
+
+    # If a plain path is provided, treat it as a SQLite DB file path.
+    db_path = Path(raw_uri).expanduser()
+    if not db_path.is_absolute():
+        db_path = project_root / db_path
+    return sqlite_tracking_uri(db_path)
+
+
 def configure_project_mlflow(
     project_root: str | Path,
     experiment_name: Optional[str] = None,
     tracking_db_name: str = DEFAULT_TRACKING_DB,
+    tracking_uri: Optional[str] = None,
 ) -> tuple[str, Optional[str]]:
-    """Configure MLflow so every project entry point logs to the repo-root tracking DB."""
+    """Configure MLflow for local SQLite or remote tracking servers (e.g., DagsHub)."""
     project_root = Path(project_root).resolve()
-    tracking_uri = sqlite_tracking_uri(project_root / tracking_db_name)
+    resolved_tracking_uri = _resolve_tracking_uri(project_root, tracking_db_name, tracking_uri)
 
-    mlflow.set_tracking_uri(tracking_uri)
-    os.environ["MLFLOW_TRACKING_URI"] = tracking_uri
+    parsed_uri = urlparse(resolved_tracking_uri)
+    is_remote_http_tracking = parsed_uri.scheme in {"http", "https"}
+    if is_remote_http_tracking:
+        tracking_username = (os.environ.get("MLFLOW_TRACKING_USERNAME") or "").strip()
+        if not tracking_username:
+            logger.error(
+                "MLFLOW_TRACKING_USERNAME is required for remote MLflow tracking URI '%s'. Aborting run setup.",
+                resolved_tracking_uri,
+            )
+            raise RuntimeError(
+                "Missing required environment variable: MLFLOW_TRACKING_USERNAME for remote MLflow tracking."
+            )
+
+    mlflow.set_tracking_uri(resolved_tracking_uri)
+    os.environ["MLFLOW_TRACKING_URI"] = resolved_tracking_uri
 
     resolved_experiment = experiment_name or os.environ.get("MLFLOW_EXPERIMENT_NAME")
     if resolved_experiment:
         mlflow.set_experiment(resolved_experiment)
         os.environ["MLFLOW_EXPERIMENT_NAME"] = resolved_experiment
 
-    return tracking_uri, resolved_experiment
+    return resolved_tracking_uri, resolved_experiment
 
 
 @contextmanager
@@ -78,5 +115,3 @@ def register_model(run_id):
 
 def load_model(run_id):
     return mlflow.pyfunc.load_model(f"runs:/{run_id}/model")
-
-
