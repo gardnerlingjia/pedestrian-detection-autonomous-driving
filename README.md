@@ -1,4 +1,15 @@
-# Student Materials - Object Detection Project
+Pedestrian / Object Detection — Autonomous Driving ML Engineering Project
+
+This project demonstrates a PyTorch object-detection workflow for street-scene perception:
+- Faster R-CNN MobileNetV3 training pipeline
+- benchmark-compatible model saving
+- pedestrian/rider oversampling strategy
+- clean-data train/validation split support
+- local Streamlit benchmark app
+- experiment comparison across baseline, C2, C3, and clean-data C3
+
+Note:
+Dataset and model binaries are not included due to size/licensing constraints.
 
 Everything you need to train and test an object-detection model on a subset of
 the BDD100K driving dataset. **You do not need the Moderator folder.**
