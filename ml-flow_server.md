@@ -50,6 +50,18 @@ This command automatically:
 
 ## Useful commands
 
+Sync only one experiment by name:
+
+```bat
+python tools\mlflow_export_import_compat.py sync-dagshub --experiments pipeline_construct
+```
+
+Sync multiple experiments by name:
+
+```bat
+python tools\mlflow_export_import_compat.py sync-dagshub --experiments pipeline_construct,dev
+```
+
 Check DagsHub write access only:
 
 ```bat
@@ -121,3 +133,22 @@ python tools\mlflow_export_import_compat.py sync-dagshub --preflight-only
 
 The sync command is idempotent when source tags are present. If older imports
 created duplicate untagged runs, use the guarded cleanup command shown above.
+
+### Preflight experiments
+
+Current preflight checks use the existing `Default` experiment and delete the
+temporary test run immediately, so they should not create `_mlflow_import_preflight`
+experiments anymore.
+
+If old preflight experiments already exist, inspect them first:
+
+```bat
+python tools\mlflow_export_import_compat.py cleanup-preflight
+```
+
+Then soft-delete them if the dry run looks correct:
+
+```bat
+python tools\mlflow_export_import_compat.py cleanup-preflight --delete
+```
+

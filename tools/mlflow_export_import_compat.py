@@ -34,6 +34,13 @@ DEFAULT_EXPORT_DIR = "mlflow-export-fixed"
 DEFAULT_MODEL_ARTIFACT_PATH = "trained_model/checkpoints/frcnn_mobilenet_final.pt"
 
 
+def _parse_name_filter(value: str | None) -> set[str] | None:
+    if value is None:
+        return None
+    names = {name.strip() for name in value.split(",") if name.strip()}
+    return names or None
+
+
 def _is_remote_tracking_uri(uri: str | None) -> bool:
     return urlparse(uri or "").scheme in {"http", "https"}
 
@@ -74,7 +81,9 @@ def _wait_for_http(url: str, timeout_seconds: int = 60) -> None:
 
 def validate_remote_tracking_auth(
     write_test: bool = False,
-    experiment_name: str = "_mlflow_import_preflight",
+    experiment_name: str = "Default",
+    allow_create_experiment: bool = False,
+    delete_test_run: bool = True,
 ) -> None:
     """Validate DagsHub/remote MLflow credentials before a long import starts."""
     tracking_uri = os.environ.get("MLFLOW_TRACKING_URI") or mlflow.get_tracking_uri()
@@ -111,14 +120,36 @@ def validate_remote_tracking_auth(
     if write_test:
         try:
             experiment = client.get_experiment_by_name(experiment_name)
-            experiment_id = experiment.experiment_id if experiment else client.create_experiment(experiment_name)
+            if experiment is None:
+                if not allow_create_experiment:
+                    experiments = client.search_experiments(max_results=1)
+                    if not experiments:
+                        raise RuntimeError(
+                            f"Experiment '{experiment_name}' was not found and no existing experiment is available for write test."
+                        )
+                    experiment = experiments[0]
+                    print(
+                        f"  Write-test experiment '{experiment_name}' not found; "
+                        f"using existing experiment '{experiment.name}' instead."
+                    )
+                else:
+                    experiment_id = client.create_experiment(experiment_name)
+                    experiment = client.get_experiment(experiment_id)
+
+            experiment_id = experiment.experiment_id
             run = client.create_run(experiment_id)
+            client.set_tag(run.info.run_id, "mlflow_import_preflight", "true")
             client.set_terminated(run.info.run_id)
-            print(f"  Write test succeeded: created and terminated run {run.info.run_id}")
+            if delete_test_run:
+                client.delete_run(run.info.run_id)
+                print(f"  Write test succeeded: created, terminated, and deleted test run {run.info.run_id}")
+            else:
+                print(f"  Write test succeeded: created and terminated run {run.info.run_id}")
         except Exception as exc:
             raise RuntimeError(
-                "Remote MLflow write test failed. A 403 on /runs/create usually means "
-                "the DagsHub token/user does not have write access to this repository."
+                "Remote MLflow write test failed. This can mean missing write access, "
+                "an invalid experiment for the remote server, or incompatible server-side validation. "
+                f"Original error: {type(exc).__name__}: {exc}"
             ) from exc
 
 
@@ -203,6 +234,7 @@ def import_all(args: argparse.Namespace) -> None:
             os.path.join(args.input_dir, "experiments"),
             args.use_src_user_id,
             args.import_source_tags,
+            _parse_name_filter(args.experiments),
         )
         return
 
@@ -222,6 +254,7 @@ def import_experiments_from_dir(
     input_dir: str,
     use_src_user_id: bool = False,
     import_source_tags: bool = False,
+    experiment_names: set[str] | None = None,
 ) -> None:
     from mlflow.utils.mlflow_tags import MLFLOW_PARENT_RUN_ID
     from mlflow_export_import.common import io_utils, mlflow_utils, utils
@@ -234,6 +267,16 @@ def import_experiments_from_dir(
 
     client = mlflow.tracking.MlflowClient()
     experiments_info = io_utils.read_file_mlflow(os.path.join(input_dir, "experiments.json"))["experiments"]
+    if experiment_names is not None:
+        available_names = {experiment["name"] for experiment in experiments_info}
+        missing_names = sorted(experiment_names - available_names)
+        if missing_names:
+            raise RuntimeError(
+                f"Requested experiment(s) not found in export metadata: {missing_names}. "
+                f"Available experiments: {sorted(available_names)}"
+            )
+        experiments_info = [experiment for experiment in experiments_info if experiment["name"] in experiment_names]
+
     importer = RunImporter(
         client,
         import_source_tags=import_source_tags,
@@ -307,7 +350,12 @@ def _existing_runs_by_source_id(client: mlflow.tracking.MlflowClient, experiment
 def import_experiments(args: argparse.Namespace) -> None:
     apply_mlflow_export_import_patches()
     validate_remote_tracking_auth(write_test=args.preflight_write_test)
-    import_experiments_from_dir(args.input_dir, args.use_src_user_id, args.import_source_tags)
+    import_experiments_from_dir(
+        args.input_dir,
+        args.use_src_user_id,
+        args.import_source_tags,
+        _parse_name_filter(args.experiments),
+    )
 
 
 def _find_imported_run(client: mlflow.tracking.MlflowClient, experiment_name: str, source_run_id: str):
@@ -326,6 +374,7 @@ def register_models(args: argparse.Namespace) -> None:
     apply_mlflow_export_import_patches()
     validate_remote_tracking_auth(write_test=False)
     client = mlflow.tracking.MlflowClient()
+    experiment_names = _parse_name_filter(args.experiments)
     models_root = Path(args.input_dir) / "models"
     models_index_path = models_root / "models.json"
 
@@ -352,6 +401,16 @@ def register_models(args: argparse.Namespace) -> None:
             print(f"Using existing registered model '{model_name}'")
 
         versions = registered_model.get("versions", [])
+        if experiment_names is not None:
+            versions = [
+                version
+                for version in versions
+                if (version.get("_experiment_name") or args.experiment_name) in experiment_names
+            ]
+            if not versions:
+                print(f"Skipping model '{model_name}' because no versions match experiments {sorted(experiment_names)}")
+                continue
+
         if args.latest_only and versions:
             versions = [max(versions, key=lambda version: int(version["version"]))]
 
@@ -490,8 +549,34 @@ def dedupe_runs(args: argparse.Namespace) -> None:
 
 
 def preflight(args: argparse.Namespace) -> None:
-    validate_remote_tracking_auth(write_test=args.write_test, experiment_name=args.experiment_name)
+    validate_remote_tracking_auth(
+        write_test=args.write_test,
+        experiment_name=args.experiment_name,
+        allow_create_experiment=args.allow_create_experiment,
+        delete_test_run=not args.keep_test_run,
+    )
     print("Remote MLflow preflight completed successfully.")
+
+
+def cleanup_preflight(args: argparse.Namespace) -> None:
+    """Report or delete old preflight experiments created by earlier wrapper versions."""
+    validate_remote_tracking_auth(write_test=False)
+    client = mlflow.tracking.MlflowClient()
+    experiments = client.search_experiments(max_results=10000)
+    matches = [experiment for experiment in experiments if experiment.name.startswith(args.prefix)]
+
+    print(f"Found {len(matches)} active preflight experiment(s) with prefix '{args.prefix}'")
+    for experiment in matches:
+        runs = client.search_runs([experiment.experiment_id], max_results=10000)
+        print(f"  experiment_id={experiment.experiment_id}, name={experiment.name}, active_runs={len(runs)}")
+        if args.delete:
+            for run in runs:
+                client.delete_run(run.info.run_id)
+            client.delete_experiment(experiment.experiment_id)
+            print(f"  soft-deleted experiment '{experiment.name}'")
+
+    if not args.delete:
+        print("Dry run only. Re-run with --delete to soft-delete these experiments.")
 
 
 def sync_dagshub(args: argparse.Namespace) -> None:
@@ -574,7 +659,7 @@ def sync_dagshub(args: argparse.Namespace) -> None:
             os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token or ""
 
             print_step("DagsHub preflight write test")
-            validate_remote_tracking_auth(write_test=True)
+            validate_remote_tracking_auth(write_test=True, experiment_name=args.preflight_experiment)
             if args.preflight_only:
                 print("Preflight-only mode completed.")
                 return
@@ -590,6 +675,7 @@ def sync_dagshub(args: argparse.Namespace) -> None:
                     use_threads=False,
                     skip_models=True,
                     preflight_write_test=True,
+                    experiments=args.experiments,
                 )
             )
 
@@ -600,6 +686,7 @@ def sync_dagshub(args: argparse.Namespace) -> None:
                         input_dir=args.output_dir,
                         artifact_path=args.model_artifact_path,
                         experiment_name=None,
+                        experiments=args.experiments,
                         latest_only=not args.all_model_versions,
                     )
                 )
@@ -648,6 +735,7 @@ def main() -> int:
     import_parser.add_argument("--delete-model", action="store_true")
     import_parser.add_argument("--use-src-user-id", action="store_true")
     import_parser.add_argument("--import-source-tags", action="store_true")
+    import_parser.add_argument("--experiments", default=None, help="Comma-separated experiment names to import.")
     import_parser.add_argument("--verbose", action="store_true")
     import_parser.add_argument("--use-threads", action="store_true")
     import_parser.add_argument(
@@ -662,6 +750,7 @@ def main() -> int:
     import_exps_parser.add_argument("--input-dir", required=True)
     import_exps_parser.add_argument("--use-src-user-id", action="store_true")
     import_exps_parser.add_argument("--import-source-tags", action="store_true")
+    import_exps_parser.add_argument("--experiments", default=None, help="Comma-separated experiment names to import.")
     import_exps_parser.add_argument("--use-threads", action="store_true")
     import_exps_parser.add_argument("--preflight-write-test", action="store_true")
     import_exps_parser.set_defaults(func=import_experiments)
@@ -681,6 +770,7 @@ def main() -> int:
         default=None,
         help="Fallback experiment name if model metadata does not contain one.",
     )
+    register_parser.add_argument("--experiments", default=None, help="Comma-separated experiment names whose model versions should be registered.")
     register_parser.add_argument("--latest-only", action="store_true")
     register_parser.set_defaults(func=register_models)
 
@@ -689,8 +779,18 @@ def main() -> int:
         help="Validate remote MLflow credentials and optionally write permissions",
     )
     preflight_parser.add_argument("--write-test", action="store_true")
-    preflight_parser.add_argument("--experiment-name", default="_mlflow_import_preflight")
+    preflight_parser.add_argument("--experiment-name", default="Default")
+    preflight_parser.add_argument("--allow-create-experiment", action="store_true")
+    preflight_parser.add_argument("--keep-test-run", action="store_true")
     preflight_parser.set_defaults(func=preflight)
+
+    cleanup_preflight_parser = subparsers.add_parser(
+        "cleanup-preflight",
+        help="Report or soft-delete old preflight experiments",
+    )
+    cleanup_preflight_parser.add_argument("--prefix", default="_mlflow_import_preflight")
+    cleanup_preflight_parser.add_argument("--delete", action="store_true")
+    cleanup_preflight_parser.set_defaults(func=cleanup_preflight)
 
     dedupe_parser = subparsers.add_parser(
         "dedupe-runs",
@@ -718,6 +818,8 @@ def main() -> int:
     sync_parser.add_argument("--output-dir", default=DEFAULT_EXPORT_DIR)
     sync_parser.add_argument("--local-port", type=int, default=5000)
     sync_parser.add_argument("--server-timeout", type=int, default=60)
+    sync_parser.add_argument("--preflight-experiment", default="Default")
+    sync_parser.add_argument("--experiments", default=None, help="Comma-separated experiment names to sync, e.g. pipeline_construct,dev")
     sync_parser.add_argument("--model-artifact-path", default=DEFAULT_MODEL_ARTIFACT_PATH)
     sync_parser.add_argument("--preflight-only", action="store_true")
     sync_parser.add_argument("--export-only", action="store_true")
