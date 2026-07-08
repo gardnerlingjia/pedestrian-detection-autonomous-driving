@@ -1,0 +1,21 @@
+# Student environment for the Pedestrian / Object Detection project (PyTorch).
+# Tested with Python 3.11 / 3.12 / 3.13.
+#
+# Install with:
+#   python -m venv .venv
+#   .venv/Scripts/activate      (Windows)   or   source .venv/bin/activate   (Linux/Mac)
+#   pip install -r requirements.txt
+#
+# CPU-only PyTorch wheels (no GPU needed). For a CUDA build instead, see
+# https://pytorch.org/get-started/locally/ and install torch/torchvision from
+# the matching index URL before the rest:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.6,<2.9
+torchvision>=0.21,<0.24
+numpy>=1.26
+pandas>=2.0
+opencv-python>=4.8
+streamlit>=1.30            # required by the self-check benchmark (testbenchmark/benchmark_app.py)
+Pillow>=10.0

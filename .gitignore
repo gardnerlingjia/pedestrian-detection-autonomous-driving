@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Data and models
+Student_Data/
+clean_data/
+Models/
+*.pt
+*.pth
+*.pkl
+*.zip
+
+# Logs
+*.log
+training_log.txt
+training_err.txt
+
+# Local tooling
+.squad/
+.copilot/
+.vscode/
