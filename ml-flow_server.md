@@ -36,6 +36,76 @@ This installs:
 - `mlflow-export-import==1.2.0`
 - `tabulate`
 
+## Recommended automation: Python sync command
+
+The most reliable automation for this project is the Python command below. It is
+cross-platform and avoids Bash/PowerShell path differences:
+
+```bat
+set "MLFLOW_TRACKING_PASSWORD=<your_dagshub_token>"
+python tools\mlflow_export_import_compat.py sync-dagshub
+```
+
+Useful modes:
+
+```bat
+REM Only verify DagsHub credentials and write permissions
+python tools\mlflow_export_import_compat.py sync-dagshub --preflight-only
+
+REM Only export local MLflow data
+python tools\mlflow_export_import_compat.py sync-dagshub --export-only
+
+REM Import an existing export directory to DagsHub
+python tools\mlflow_export_import_compat.py sync-dagshub --import-only
+
+REM Cleanup the old 23 untagged duplicate runs if DagsHub shows 46 total runs
+python tools\mlflow_export_import_compat.py sync-dagshub --import-only --cleanup-duplicates --expected-tagged-count 23 --expected-untagged-count 23
+```
+
+The command runs the complete safe flow:
+
+1. Start a local MLflow server over `mlflow.db` and `mlruns/`.
+2. Export local experiments/models to `mlflow-export-fixed`.
+3. Run a DagsHub preflight write test.
+4. Import runs/artifacts idempotently with source tags.
+5. Register model versions on DagsHub from imported run artifacts.
+
+## Optional: automated Bash script
+
+Instead of running every step manually, you can use the Bash script:
+
+```bash
+export MLFLOW_TRACKING_PASSWORD="<your_dagshub_token>"
+bash tools/sync_mlflow_to_dagshub.sh
+```
+
+Useful modes:
+
+```bash
+# Print what would run without changing MLflow/DagsHub
+bash tools/sync_mlflow_to_dagshub.sh --dry-run
+
+# Only verify DagsHub credentials and write permissions
+bash tools/sync_mlflow_to_dagshub.sh --preflight-only
+
+# Only export local MLflow data
+bash tools/sync_mlflow_to_dagshub.sh --export-only
+
+# Import an existing export directory to DagsHub
+bash tools/sync_mlflow_to_dagshub.sh --import-only
+
+# Cleanup the old 23 untagged duplicate runs if DagsHub shows 46 total runs
+bash tools/sync_mlflow_to_dagshub.sh --import-only --cleanup-duplicates --expected-tagged-count 23 --expected-untagged-count 23
+```
+
+The script runs the same safe flow documented below:
+
+1. Start a local MLflow server over `mlflow.db` and `mlruns/`.
+2. Export local experiments/models to `mlflow-export-fixed`.
+3. Run a DagsHub preflight write test.
+4. Import runs/artifacts idempotently with `--import-source-tags`.
+5. Register model versions on DagsHub from imported run artifacts.
+
 ## 2. Start a local MLflow HTTP server
 
 For registered-model export, do **not** export directly from the SQLite URI.
@@ -238,7 +308,69 @@ You can also verify from the terminal:
 python -c "import mlflow; print(mlflow.get_tracking_uri()); print([(e.experiment_id, e.name) for e in mlflow.search_experiments()])"
 ```
 
-## 11. Known issues and fixes
+## 11. If DagsHub shows duplicate runs
+
+If DagsHub shows 46 runs in `pipeline_construct` while the local export has 23,
+the import was run more than once. MLflow imports create new destination run IDs,
+so repeated imports duplicate runs unless the wrapper can detect source IDs.
+
+The wrapper now skips already imported source runs when `--import-source-tags` is
+used. Always import with:
+
+```bat
+python tools\mlflow_export_import_compat.py import-all --input-dir mlflow-export-fixed --skip-models --import-source-tags --preflight-write-test
+```
+
+To inspect duplicates already present on DagsHub:
+
+```bat
+python tools\mlflow_export_import_compat.py dedupe-runs --experiment-name pipeline_construct
+```
+
+This is a dry run. It groups runs by the original local source run ID tag:
+
+```text
+mlflow_exim.run_info.run_id
+```
+
+To soft-delete duplicates and keep the latest imported copy for each source run:
+
+```bat
+python tools\mlflow_export_import_compat.py dedupe-runs --experiment-name pipeline_construct --keep latest --delete
+```
+
+To keep the earliest imported copy instead:
+
+```bat
+python tools\mlflow_export_import_compat.py dedupe-runs --experiment-name pipeline_construct --keep earliest --delete
+```
+
+Notes:
+
+- MLflow deletion is usually a soft delete; deleted runs disappear from normal UI views.
+- Deduplication only works for runs imported with `--import-source-tags`.
+- If older duplicates were imported without source tags, they must be cleaned manually in the UI or by another rule.
+
+If the dry run reports this pattern:
+
+```text
+Experiment 'pipeline_construct' total active runs scanned: 46
+Runs with source-id tags: 23
+Runs without source-id tags: 23
+Duplicate source-run groups: 0
+```
+
+then the duplicates are old untagged imports. In that case, use the guarded
+untagged cleanup command:
+
+```bat
+python tools\mlflow_export_import_compat.py dedupe-runs --experiment-name pipeline_construct --delete --delete-untagged --expect-tagged-count 23 --expect-untagged-count 23
+```
+
+This command only deletes runs without `mlflow_exim.run_info.run_id`, and only if
+the tagged/untagged counts match the expected values.
+
+## 12. Known issues and fixes
 
 ### Problem: raw `export-all` fails for registered models on Windows
 
@@ -340,7 +472,7 @@ Fix checklist:
 4. If using another DagsHub account, set that account as `MLFLOW_TRACKING_USERNAME`
    and give it collaborator/write access on the repo.
 
-## 12. Quick command summary
+## 13. Quick command summary
 
 Terminal 1, start local server:
 

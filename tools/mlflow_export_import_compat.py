@@ -12,8 +12,13 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
+import time
+from typing import Any
 from urllib.parse import urlparse
+import urllib.request
 
 import mlflow
 
@@ -21,6 +26,12 @@ import mlflow
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+
+DEFAULT_DAGSHUB_URI = "https://dagshub.com/kunalchandmare/pedestrian_detection.mlflow"
+DEFAULT_DAGSHUB_USERNAME = "kunalchandmare"
+DEFAULT_EXPORT_DIR = "mlflow-export-fixed"
+DEFAULT_MODEL_ARTIFACT_PATH = "trained_model/checkpoints/frcnn_mobilenet_final.pt"
 
 
 def _is_remote_tracking_uri(uri: str | None) -> bool:
@@ -33,6 +44,32 @@ def _mask_secret(value: str | None) -> str:
     if len(value) <= 8:
         return "********"
     return f"{value[:4]}...{value[-4:]}"
+
+
+def _sqlite_uri(path: Path) -> str:
+    return f"sqlite:///{path.resolve().as_posix()}"
+
+
+def _file_uri(path: Path) -> str:
+    return f"file:///{path.resolve().as_posix()}"
+
+
+def _http_ready(url: str, timeout: float = 2.0) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            response.read(1)
+        return True
+    except Exception:
+        return False
+
+
+def _wait_for_http(url: str, timeout_seconds: int = 60) -> None:
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if _http_ready(url):
+            return
+        time.sleep(2)
+    raise RuntimeError(f"Timed out waiting for MLflow server at {url}")
 
 
 def validate_remote_tracking_auth(
@@ -186,12 +223,18 @@ def import_experiments_from_dir(
     use_src_user_id: bool = False,
     import_source_tags: bool = False,
 ) -> None:
-    from mlflow_export_import.common import io_utils
-    from mlflow_export_import.experiment.import_experiment import ExperimentImporter
+    from mlflow.utils.mlflow_tags import MLFLOW_PARENT_RUN_ID
+    from mlflow_export_import.common import io_utils, mlflow_utils, utils
+    from mlflow_export_import.common.source_tags import (
+        fmt_timestamps,
+        mk_source_tags_mlflow_tag,
+        set_source_tags_for_field,
+    )
+    from mlflow_export_import.run.import_run import RunImporter
 
     client = mlflow.tracking.MlflowClient()
     experiments_info = io_utils.read_file_mlflow(os.path.join(input_dir, "experiments.json"))["experiments"]
-    importer = ExperimentImporter(
+    importer = RunImporter(
         client,
         import_source_tags=import_source_tags,
         use_src_user_id=use_src_user_id,
@@ -201,7 +244,64 @@ def import_experiments_from_dir(
     for experiment in experiments_info:
         experiment_input_dir = os.path.join(input_dir, experiment["id"])
         print(f"Importing experiment '{experiment['name']}' from '{experiment_input_dir}'")
-        importer.import_experiment(experiment["name"], experiment_input_dir)
+        experiment_export = io_utils.read_file(os.path.join(experiment_input_dir, "experiment.json"))
+        experiment_info = io_utils.get_info(experiment_export)
+        experiment_payload = io_utils.get_mlflow(experiment_export)
+        experiment_metadata = experiment_payload["experiment"]
+
+        tags = experiment_metadata["tags"]
+        if import_source_tags:
+            tags = {**tags, **mk_source_tags_mlflow_tag(tags)}
+            set_source_tags_for_field(experiment_metadata, tags)
+            fmt_timestamps("creation_time", experiment_metadata, tags)
+            fmt_timestamps("last_update_time", experiment_metadata, tags)
+
+        mlflow_utils.set_experiment(client, importer.dbx_client, experiment["name"], tags)
+        existing_runs_by_source_id = _existing_runs_by_source_id(client, experiment["name"])
+        run_ids_map = {}
+        failed_run_ids = set(experiment_info.get("failed_runs", []))
+
+        for source_run_id in experiment_payload["runs"]:
+            source_run_dir = os.path.join(experiment_input_dir, source_run_id)
+            source_run = io_utils.read_file_mlflow(os.path.join(source_run_dir, "run.json"))
+            source_parent_run_id = source_run["tags"].get(MLFLOW_PARENT_RUN_ID)
+
+            existing_run = existing_runs_by_source_id.get(source_run_id)
+            if existing_run is not None:
+                print(
+                    f"Skipping already imported source run '{source_run_id}' "
+                    f"-> destination run '{existing_run.info.run_id}'"
+                )
+                run_ids_map[source_run_id] = {
+                    "dst_run_id": existing_run.info.run_id,
+                    "src_parent_run_id": source_parent_run_id,
+                }
+                continue
+
+            if source_run_id in failed_run_ids:
+                print(f"Skipping source run '{source_run_id}' because it was marked failed in export metadata")
+                continue
+
+            destination_run, imported_parent_run_id = importer.import_run(experiment["name"], source_run_dir)
+            run_ids_map[source_run_id] = {
+                "dst_run_id": destination_run.info.run_id,
+                "src_parent_run_id": imported_parent_run_id,
+            }
+
+        utils.nested_tags(client, run_ids_map)
+
+
+def _existing_runs_by_source_id(client: mlflow.tracking.MlflowClient, experiment_name: str) -> dict[str, Any]:
+    experiment = client.get_experiment_by_name(experiment_name)
+    if experiment is None:
+        return {}
+
+    result = {}
+    for run in client.search_runs([experiment.experiment_id], max_results=50000):
+        source_run_id = run.data.tags.get("mlflow_exim.run_info.run_id")
+        if source_run_id and source_run_id not in result:
+            result[source_run_id] = run
+    return result
 
 
 def import_experiments(args: argparse.Namespace) -> None:
@@ -272,6 +372,30 @@ def register_models(args: argparse.Namespace) -> None:
                 )
 
             source = f"{imported_run.info.artifact_uri.rstrip('/')}/{args.artifact_path.strip('/')}"
+            version_tags = version.get("tags") or {}
+            version_tags = {
+                **version_tags,
+                "mlflow_import_source_run_id": source_run_id,
+                "mlflow_import_source_model_version": str(version.get("version", "")),
+            }
+
+            existing_versions = client.search_model_versions(f"name = '{model_name}'")
+            existing_version = next(
+                (
+                    existing
+                    for existing in existing_versions
+                    if existing.run_id == imported_run.info.run_id
+                    and str(existing.source).rstrip("/") == source.rstrip("/")
+                ),
+                None,
+            )
+            if existing_version is not None:
+                print(
+                    f"Skipping existing registered model version '{model_name}' "
+                    f"v{existing_version.version} for imported run {imported_run.info.run_id}"
+                )
+                continue
+
             print(
                 f"Registering model '{model_name}' from imported run "
                 f"{imported_run.info.run_id} source '{source}'"
@@ -281,7 +405,7 @@ def register_models(args: argparse.Namespace) -> None:
                 source=source,
                 run_id=imported_run.info.run_id,
                 description=version.get("description"),
-                tags=version.get("tags") or {},
+                tags=version_tags,
             )
 
             current_stage = version.get("current_stage")
@@ -290,9 +414,223 @@ def register_models(args: argparse.Namespace) -> None:
             print(f"Created registered model version '{model_name}' v{created_version.version}")
 
 
+def dedupe_runs(args: argparse.Namespace) -> None:
+    """Report or soft-delete duplicate imported runs grouped by original source run ID."""
+    validate_remote_tracking_auth(write_test=False)
+    client = mlflow.tracking.MlflowClient()
+    experiment = client.get_experiment_by_name(args.experiment_name)
+    if experiment is None:
+        raise RuntimeError(f"Experiment '{args.experiment_name}' was not found")
+
+    groups: dict[str, list[Any]] = {}
+    untracked_runs = []
+    for run in client.search_runs([experiment.experiment_id], max_results=50000):
+        source_run_id = run.data.tags.get("mlflow_exim.run_info.run_id")
+        if not source_run_id:
+            untracked_runs.append(run)
+            continue
+        groups.setdefault(source_run_id, []).append(run)
+
+    duplicate_groups = {source_id: runs for source_id, runs in groups.items() if len(runs) > 1}
+    print(f"Experiment '{args.experiment_name}' total active runs scanned: {sum(len(runs) for runs in groups.values()) + len(untracked_runs)}")
+    print(f"Runs with source-id tags: {sum(len(runs) for runs in groups.values())}")
+    print(f"Runs without source-id tags: {len(untracked_runs)}")
+    print(f"Duplicate source-run groups: {len(duplicate_groups)}")
+
+    if untracked_runs:
+        print("Runs without source-id tags:")
+        for run in sorted(untracked_runs, key=lambda item: item.info.start_time or 0):
+            print(
+                f"  run_id={run.info.run_id}, "
+                f"run_name={run.data.tags.get('mlflow.runName', run.info.run_name)}, "
+                f"start_time={run.info.start_time}"
+            )
+
+    tagged_count = sum(len(runs) for runs in groups.values())
+    untracked_count = len(untracked_runs)
+    if args.expect_tagged_count is not None and tagged_count != args.expect_tagged_count:
+        raise RuntimeError(
+            f"Refusing cleanup: expected {args.expect_tagged_count} tagged runs, found {tagged_count}."
+        )
+    if args.expect_untagged_count is not None and untracked_count != args.expect_untagged_count:
+        raise RuntimeError(
+            f"Refusing cleanup: expected {args.expect_untagged_count} untagged runs, found {untracked_count}."
+        )
+
+    deleted_count = 0
+    for source_run_id, runs in sorted(duplicate_groups.items()):
+        runs = sorted(runs, key=lambda run: run.info.start_time or 0)
+        keep_run = runs[-1] if args.keep == "latest" else runs[0]
+        duplicate_runs = [run for run in runs if run.info.run_id != keep_run.info.run_id]
+        print(
+            f"source_run_id={source_run_id}: keep={keep_run.info.run_id}, "
+            f"duplicates={[run.info.run_id for run in duplicate_runs]}"
+        )
+
+        if args.delete:
+            for duplicate_run in duplicate_runs:
+                client.set_tag(duplicate_run.info.run_id, "mlflow_import_duplicate_of", keep_run.info.run_id)
+                client.delete_run(duplicate_run.info.run_id)
+                deleted_count += 1
+
+    if args.delete:
+        print(f"Soft-deleted {deleted_count} duplicate runs from experiment '{args.experiment_name}'")
+    else:
+        print("Dry run only. Re-run with --delete to soft-delete duplicates.")
+
+    if args.delete_untagged:
+        if not args.delete:
+            raise RuntimeError("Use --delete together with --delete-untagged to confirm untagged cleanup.")
+        if not groups:
+            raise RuntimeError("Refusing to delete untagged runs because no tagged imported runs were found.")
+        for run in untracked_runs:
+            client.set_tag(run.info.run_id, "mlflow_import_cleanup_reason", "untagged_duplicate_import")
+            client.delete_run(run.info.run_id)
+        print(f"Soft-deleted {len(untracked_runs)} untagged runs from experiment '{args.experiment_name}'")
+
+
 def preflight(args: argparse.Namespace) -> None:
     validate_remote_tracking_auth(write_test=args.write_test, experiment_name=args.experiment_name)
     print("Remote MLflow preflight completed successfully.")
+
+
+def sync_dagshub(args: argparse.Namespace) -> None:
+    """Cross-platform one-command local MLflow -> DagsHub sync orchestration."""
+    local_uri = f"http://127.0.0.1:{args.local_port}"
+    backend_store_uri = _sqlite_uri(PROJECT_ROOT / "mlflow.db")
+    artifact_root_uri = _file_uri(PROJECT_ROOT / "mlruns")
+    server_process: subprocess.Popen | None = None
+    server_log_path = PROJECT_ROOT / "mlflow-local-server.log"
+
+    dagshub_token = args.dagshub_token or os.environ.get("DAGSHUB_TOKEN") or os.environ.get("MLFLOW_TRACKING_PASSWORD")
+    dagshub_username = args.dagshub_username or os.environ.get("MLFLOW_TRACKING_USERNAME") or DEFAULT_DAGSHUB_USERNAME
+    dagshub_uri = args.dagshub_uri or os.environ.get("MLFLOW_TRACKING_URI") or DEFAULT_DAGSHUB_URI
+
+    def print_step(message: str) -> None:
+        print(f"\n=== {message} ===")
+
+    def ensure_token_if_needed() -> None:
+        if args.export_only:
+            return
+        if not dagshub_token:
+            raise RuntimeError(
+                "Missing DagsHub token. Set DAGSHUB_TOKEN or MLFLOW_TRACKING_PASSWORD, "
+                "or pass --dagshub-token."
+            )
+
+    try:
+        print_step("Configuration")
+        print(f"Repo root:        {PROJECT_ROOT}")
+        print(f"Local MLflow URI: {local_uri}")
+        print(f"Backend DB:       {backend_store_uri}")
+        print(f"Artifact root:    {artifact_root_uri}")
+        print(f"DagsHub URI:      {dagshub_uri}")
+        print(f"DagsHub user:     {dagshub_username}")
+        print(f"Export dir:       {args.output_dir}")
+
+        ensure_token_if_needed()
+
+        if not args.import_only and not args.preflight_only:
+            print_step("Start local MLflow server")
+            if _http_ready(local_uri):
+                print(f"Local MLflow server already running at {local_uri}")
+            else:
+                command = [
+                    sys.executable,
+                    "-m",
+                    "mlflow",
+                    "server",
+                    "--backend-store-uri",
+                    backend_store_uri,
+                    "--default-artifact-root",
+                    artifact_root_uri,
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(args.local_port),
+                ]
+                print("Starting:", " ".join(command))
+                server_log = open(server_log_path, "w", encoding="utf-8")
+                server_process = subprocess.Popen(command, stdout=server_log, stderr=subprocess.STDOUT)
+                print(f"Started MLflow server process id {server_process.pid}")
+                _wait_for_http(local_uri, timeout_seconds=args.server_timeout)
+
+            print_step("Export local MLflow data")
+            os.environ["MLFLOW_TRACKING_URI"] = local_uri
+            if args.clean_export:
+                shutil.rmtree(PROJECT_ROOT / args.output_dir, ignore_errors=True)
+            export_all(
+                argparse.Namespace(
+                    output_dir=args.output_dir,
+                    notebook_formats="",
+                    use_threads=False,
+                )
+            )
+
+        if not args.export_only:
+            print_step("Configure DagsHub MLflow credentials")
+            os.environ["MLFLOW_TRACKING_URI"] = dagshub_uri
+            os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_username
+            os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token or ""
+
+            print_step("DagsHub preflight write test")
+            validate_remote_tracking_auth(write_test=True)
+            if args.preflight_only:
+                print("Preflight-only mode completed.")
+                return
+
+            print_step("Import runs/artifacts to DagsHub idempotently")
+            import_all(
+                argparse.Namespace(
+                    input_dir=args.output_dir,
+                    delete_model=False,
+                    use_src_user_id=False,
+                    import_source_tags=True,
+                    verbose=False,
+                    use_threads=False,
+                    skip_models=True,
+                    preflight_write_test=True,
+                )
+            )
+
+            if not args.skip_register_models:
+                print_step("Register models on DagsHub")
+                register_models(
+                    argparse.Namespace(
+                        input_dir=args.output_dir,
+                        artifact_path=args.model_artifact_path,
+                        experiment_name=None,
+                        latest_only=not args.all_model_versions,
+                    )
+                )
+
+            if args.cleanup_duplicates:
+                print_step("Cleanup duplicate untagged DagsHub runs")
+                if args.expected_tagged_count is None or args.expected_untagged_count is None:
+                    raise RuntimeError(
+                        "--cleanup-duplicates requires --expected-tagged-count and --expected-untagged-count."
+                    )
+                dedupe_runs(
+                    argparse.Namespace(
+                        experiment_name=args.cleanup_experiment,
+                        keep="latest",
+                        delete=True,
+                        delete_untagged=True,
+                        expect_tagged_count=args.expected_tagged_count,
+                        expect_untagged_count=args.expected_untagged_count,
+                    )
+                )
+
+        print_step("Done")
+        print("MLflow export/import workflow completed successfully.")
+    finally:
+        if server_process is not None and not args.keep_existing_local_server:
+            print_step("Stop local MLflow server started by this command")
+            server_process.terminate()
+            try:
+                server_process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server_process.kill()
 
 
 def main() -> int:
@@ -353,6 +691,46 @@ def main() -> int:
     preflight_parser.add_argument("--write-test", action="store_true")
     preflight_parser.add_argument("--experiment-name", default="_mlflow_import_preflight")
     preflight_parser.set_defaults(func=preflight)
+
+    dedupe_parser = subparsers.add_parser(
+        "dedupe-runs",
+        help="Report or soft-delete duplicate imported runs by source run ID",
+    )
+    dedupe_parser.add_argument("--experiment-name", required=True)
+    dedupe_parser.add_argument("--keep", choices=["earliest", "latest"], default="latest")
+    dedupe_parser.add_argument("--delete", action="store_true")
+    dedupe_parser.add_argument(
+        "--delete-untagged",
+        action="store_true",
+        help="Soft-delete runs that do not have mlflow_exim.run_info.run_id. Use only for old duplicate imports.",
+    )
+    dedupe_parser.add_argument("--expect-tagged-count", type=int, default=None)
+    dedupe_parser.add_argument("--expect-untagged-count", type=int, default=None)
+    dedupe_parser.set_defaults(func=dedupe_runs)
+
+    sync_parser = subparsers.add_parser(
+        "sync-dagshub",
+        help="Run the complete local MLflow export -> DagsHub import/register workflow",
+    )
+    sync_parser.add_argument("--dagshub-uri", default=None)
+    sync_parser.add_argument("--dagshub-username", default=None)
+    sync_parser.add_argument("--dagshub-token", default=None)
+    sync_parser.add_argument("--output-dir", default=DEFAULT_EXPORT_DIR)
+    sync_parser.add_argument("--local-port", type=int, default=5000)
+    sync_parser.add_argument("--server-timeout", type=int, default=60)
+    sync_parser.add_argument("--model-artifact-path", default=DEFAULT_MODEL_ARTIFACT_PATH)
+    sync_parser.add_argument("--preflight-only", action="store_true")
+    sync_parser.add_argument("--export-only", action="store_true")
+    sync_parser.add_argument("--import-only", action="store_true")
+    sync_parser.add_argument("--skip-register-models", action="store_true")
+    sync_parser.add_argument("--all-model-versions", action="store_true")
+    sync_parser.add_argument("--cleanup-duplicates", action="store_true")
+    sync_parser.add_argument("--cleanup-experiment", default="pipeline_construct")
+    sync_parser.add_argument("--expected-tagged-count", type=int, default=None)
+    sync_parser.add_argument("--expected-untagged-count", type=int, default=None)
+    sync_parser.add_argument("--clean-export", action="store_true")
+    sync_parser.add_argument("--keep-existing-local-server", action="store_true")
+    sync_parser.set_defaults(func=sync_dagshub)
 
     args = parser.parse_args()
     args.func(args)
