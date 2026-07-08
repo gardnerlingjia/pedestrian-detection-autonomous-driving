@@ -69,4 +69,14 @@ def start_run_with_fallback(logger: logging.Logger | None = None) -> Iterator[ml
             return
         raise
 
+def register_model(run_id):
+    result = mlflow.register_model(
+        model_uri=f"runs:/{run_id}/model",
+        name="PedestrianDetector"
+    )
+    print(result)
+
+def load_model(run_id):
+    return mlflow.pyfunc.load_model(f"runs:/{run_id}/model")
+
 

@@ -105,7 +105,6 @@ def go(config: DictConfig):
                 "learning_rate": _serialize_param(step_cfg_runtime.get("learning_rate", 0.005)),
                 "max_images": _serialize_param(step_cfg_runtime.get("max_images", 0)),
                 "model_name": _serialize_param(step_cfg_runtime.get("model_name", 'frcnn_mobilenet')),
-                "run_name": _serialize_param(step_cfg_runtime.get("run_name", '')),
                 "oversample_peds": _serialize_param(step_cfg_runtime.get("oversample_peds", False)),
                 "small_object_aug": _serialize_param(step_cfg_runtime.get("small_object_aug", False)),
                 "unfreeze_backbone": _serialize_param(step_cfg_runtime.get("unfreeze_backbone", False)),

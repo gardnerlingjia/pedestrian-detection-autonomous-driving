@@ -1,79 +1,41 @@
 import argparse
 from copy import deepcopy
 import json
-import random
+from collections import defaultdict
 from pathlib import Path
-from typing import Iterable, List, Set, Tuple
+import random
+import sys
+from typing import Dict, List, Tuple
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+project_root_str = str(PROJECT_ROOT)
+if project_root_str not in sys.path:
+    sys.path.insert(0, project_root_str)
 
 from shared.helpers import abs_path
+from analysis_cleaning import (
+    collect_annotation_categories,
+    collect_annotation_filenames,
+    collect_image_files,
+    load_annotation_info,
+    print_list_section,
+    print_metric,
+    print_section,
+    print_text_metric,
+    remove_images_with_empty_objects,
+    validate_annotation_objects,
+)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = SCRIPT_DIR.parent
-DEFAULT_ANNOTATIONS = SCRIPT_DIR / "annotations.json"
+DEFAULT_ANNOTATIONS = PROJECT_ROOT / "clean_data" / "annotations.json"
+DEFAULT_CLEANED_ANNOTATIONS_NAME = "annotations_clean.json"
 DEFAULT_IMAGES_DIR = PROJECT_ROOT / "Students" / "Student_Data" / "images" / "images"
+
 SPLIT_MANIFESTS = [
     ("Train", "annotations_train.json", 0.8),
     ("Validate", "annotations_validate.json", 0.1),
     ("Test", "annotations_test.json", 0.1),
 ]
-
-
-def normalize_filename(name: str) -> str:
-    return name.strip().replace('\\', '/').lower()
-
-
-def collect_image_files(images_dir: Path, extensions: Iterable[str]) -> Set[str]:
-    exts = {ext.lower().strip() for ext in extensions}
-    files: Set[str] = set()
-
-    for p in images_dir.iterdir():
-        if not p.is_file():
-            continue
-        if p.suffix.lower() in exts:
-            files.add(normalize_filename(p.name))
-
-    return files
-
-
-def collect_annotation_filenames(annotations_path: Path) -> Set[str]:
-    with annotations_path.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    images = data.get("images", [])
-    names: Set[str] = set()
-
-    for item in images:
-        filename = item.get("filename")
-        if isinstance(filename, str) and filename.strip():
-            names.add(normalize_filename(filename))
-
-    return names
-
-
-def collect_annotation_categories(annotations_path: Path) -> List[str]:
-    with annotations_path.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    images = data.get("images", [])
-    categories = {
-        obj.get("category").strip()
-        for item in images
-        if isinstance(item, dict)
-        for obj in item.get("objects", [])
-        if isinstance(obj, dict)
-        and isinstance(obj.get("category"), str)
-        and obj.get("category").strip()
-    }
-
-    return sorted(categories)
-
-
-def load_annotation_info(annotations_path: Path) -> dict:
-    with annotations_path.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    info = data.get("info", {})
-    return info if isinstance(info, dict) else {}
 
 
 def load_split_summaries(base_dir: Path) -> List[Tuple[str, int, List[str], Path]]:
@@ -136,25 +98,79 @@ def generate_split_manifests(annotations_path: Path) -> None:
     shuffled_images = [deepcopy(item) for item in images if isinstance(item, dict)]
     random.Random(seed).shuffle(shuffled_images)
 
-    split_sizes = build_split_sizes(
+    split_image_sizes = build_split_sizes(
         len(shuffled_images),
         [ratio for _, _, ratio in SPLIT_MANIFESTS],
     )
 
-    output_dir = annotations_path.parent
-    start_index = 0
+    # Build per-category object-count targets for each split (80/10/10).
+    category_totals: Dict[str, int] = defaultdict(int)
+    image_category_counts: List[Dict[str, int]] = []
+    for item in shuffled_images:
+        per_image_counts: Dict[str, int] = defaultdict(int)
+        objects = item.get("objects", []) if isinstance(item, dict) else []
+        if isinstance(objects, list):
+            for obj in objects:
+                if not isinstance(obj, dict):
+                    continue
+                category = obj.get("category")
+                if not isinstance(category, str) or not category.strip():
+                    continue
+                normalized_category = category.strip().lower()
+                per_image_counts[normalized_category] += 1
+                category_totals[normalized_category] += 1
+        image_category_counts.append(dict(per_image_counts))
 
-    for (split_name, filename, ratio), split_size in zip(SPLIT_MANIFESTS, split_sizes):
-        end_index = start_index + split_size
-        split_images = deepcopy(shuffled_images[start_index:end_index])
-        start_index = end_index
+    category_targets: Dict[str, List[int]] = {
+        category: build_split_sizes(total, [ratio for _, _, ratio in SPLIT_MANIFESTS])
+        for category, total in category_totals.items()
+    }
+
+    split_images: List[List[dict]] = [[] for _ in SPLIT_MANIFESTS]
+    split_image_counts = [0 for _ in SPLIT_MANIFESTS]
+    split_category_counts: List[Dict[str, int]] = [defaultdict(int) for _ in SPLIT_MANIFESTS]
+
+    for item, per_image_counts in zip(shuffled_images, image_category_counts):
+        available_splits = [
+            index
+            for index in range(len(SPLIT_MANIFESTS))
+            if split_image_counts[index] < split_image_sizes[index]
+        ]
+
+        # Fallback when all image targets are reached due to rounding edge cases.
+        if not available_splits:
+            available_splits = list(range(len(SPLIT_MANIFESTS)))
+
+        scored_candidates = []
+        for split_index in available_splits:
+            score = 0
+            for category, image_count_for_category in per_image_counts.items():
+                target_for_split = category_targets.get(category, [0, 0, 0])[split_index]
+                current_for_split = split_category_counts[split_index].get(category, 0)
+                deficit = max(0, target_for_split - current_for_split)
+                if deficit > 0:
+                    score += min(deficit, image_count_for_category)
+
+            remaining_image_slots = split_image_sizes[split_index] - split_image_counts[split_index]
+            scored_candidates.append((score, remaining_image_slots, -split_index, split_index))
+
+        best_split_index = max(scored_candidates)[3]
+
+        split_images[best_split_index].append(item)
+        split_image_counts[best_split_index] += 1
+        for category, image_count_for_category in per_image_counts.items():
+            split_category_counts[best_split_index][category] += image_count_for_category
+
+    output_dir = annotations_path.parent
+    for split_index, (split_name, filename, ratio) in enumerate(SPLIT_MANIFESTS):
+        split_images_for_manifest = deepcopy(split_images[split_index])
 
         split_data = {
             key: deepcopy(value)
             for key, value in data.items()
             if key != "images"
         }
-        split_data["images"] = split_images
+        split_data["images"] = split_images_for_manifest
 
         split_info = split_data.get("info", {})
         if not isinstance(split_info, dict):
@@ -163,7 +179,7 @@ def generate_split_manifests(annotations_path: Path) -> None:
         split_info["split_name"] = split_name.lower()
         split_info["split_ratio"] = ratio
         split_info["split_seed"] = seed
-        split_info["split_images_count"] = len(split_images)
+        split_info["split_images_count"] = len(split_images_for_manifest)
         split_data["info"] = split_info
 
         split_path = output_dir / filename
@@ -172,60 +188,7 @@ def generate_split_manifests(annotations_path: Path) -> None:
             f.write("\n")
 
 
-def validate_annotation_objects(
-    annotations_path: Path,
-) -> Tuple[List[str], List[str], List[str]]:
-    with annotations_path.open("r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    images = data.get("images", [])
-    empty_objects_filenames: List[str] = []
-    missing_objects_filenames: List[str] = []
-    missing_category_records: List[str] = []
-
-    for item in images:
-        filename = item.get("filename")
-        display_name = filename.strip() if isinstance(filename, str) and filename.strip() else "<missing filename>"
-        image_id = item.get("image_id", "<missing image_id>")
-
-        if "objects" not in item:
-            missing_objects_filenames.append(display_name)
-            continue
-
-        objects = item.get("objects")
-        if not isinstance(objects, list):
-            missing_objects_filenames.append(display_name)
-            continue
-
-        if len(objects) == 0:
-            empty_objects_filenames.append(display_name)
-            continue
-
-        for obj_index, obj in enumerate(objects):
-            if not isinstance(obj, dict):
-                missing_category_records.append(
-                    f"{display_name} (image_id={image_id}, object_index={obj_index}, reason=object is not a dict)"
-                )
-                continue
-
-            category = obj.get("category")
-            if not isinstance(category, str) or not category.strip():
-                missing_category_records.append(
-                    f"{display_name} (image_id={image_id}, object_index={obj_index}, reason=missing category)"
-                )
-
-    return (
-        sorted(set(empty_objects_filenames)),
-        sorted(set(missing_objects_filenames)),
-        sorted(missing_category_records),
-    )
-
-
-def remove_images_with_empty_objects(
-    annotations_path: Path,
-    pre_clean_image_count: int,
-    pre_clean_annotation_count: int,
-) -> List[str]:
+def count_object_categories(annotations_path: Path) -> List[Tuple[str, int]]:
     with annotations_path.open("r", encoding="utf-8") as f:
         data = json.load(f)
 
@@ -233,108 +196,63 @@ def remove_images_with_empty_objects(
     if not isinstance(images, list):
         return []
 
-    kept_images = []
-    removed_filenames: List[str] = []
-
+    counts = {}
     for item in images:
-        objects = item.get("objects") if isinstance(item, dict) else None
-        if isinstance(objects, list) and len(objects) == 0:
-            filename = item.get("filename") if isinstance(item, dict) else None
-            if isinstance(filename, str) and filename.strip():
-                removed_filenames.append(filename.strip())
-            else:
-                removed_filenames.append("<missing filename>")
+        if not isinstance(item, dict):
             continue
-        kept_images.append(item)
 
-    data["images"] = kept_images
-    if not isinstance(data.get("info"), dict):
-        data["info"] = {}
+        objects = item.get("objects", [])
+        if not isinstance(objects, list):
+            continue
 
-    info = data["info"]
-    existing_pre_clean_image_count = info.get("pre_clean_image_files_count")
-    existing_pre_clean_annotation_count = info.get("pre_clean_mapped_annotations_count")
+        for obj in objects:
+            if not isinstance(obj, dict):
+                continue
 
-    original_image_count = (
-        existing_pre_clean_image_count
-        if isinstance(existing_pre_clean_image_count, int)
-        else pre_clean_image_count
-    )
-    original_annotation_count = max(
-        existing_pre_clean_annotation_count if isinstance(existing_pre_clean_annotation_count, int) else 0,
-        pre_clean_annotation_count,
-        pre_clean_image_count,
-    )
+            category = obj.get("category")
+            if not isinstance(category, str) or not category.strip():
+                continue
 
-    info["total_images"] = len(kept_images)
-    info["pre_clean_image_files_count"] = original_image_count
-    info["pre_clean_mapped_annotations_count"] = original_annotation_count
-    info["post_clean_mapped_annotations_count"] = len(kept_images)
-    info["removed_empty_objects_count"] = len(removed_filenames)
+            normalized_category = category.strip().lower()
+            counts[normalized_category] = counts.get(normalized_category, 0) + 1
 
-    with annotations_path.open("w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-
-    return sorted(removed_filenames)
-
-
-def print_section(title: str, items: Set[str]) -> None:
-    print(f"\n{title} ({len(items)}):")
-    if not items:
-        print("  None")
-        return
-    for name in sorted(items):
-        print(f"  {name}")
-
-
-def print_list_section(title: str, items: List[str]) -> None:
-    print(f"\n{title} ({len(items)}):")
-    if not items:
-        print("  None")
-        return
-    for item in items:
-        print(f"  {item}")
-
-
-def print_metric(label: str, value: int) -> None:
-    print(f"{label:<45} {value}")
-
-
-def print_text_metric(label: str, value: str) -> None:
-    print(f"{label:<45} {value}")
+    return sorted(counts.items(), key=lambda item: item[0])
 
 
 def go(args):
 
-    annot_path = abs_path(Path(args.annotations))
+    source_annot_path = abs_path(Path(args.annotations))
     image_dir_path = abs_path(Path(args.images_dir))
 
-    if not annot_path.exists():
-        raise FileNotFoundError(f"Annotations file not found: {annot_path}")
+    if not source_annot_path.exists():
+        raise FileNotFoundError(f"Annotations file not found: {source_annot_path}")
     if not image_dir_path.exists():
         raise FileNotFoundError(f"Images folder not found: {image_dir_path}")
     if not image_dir_path.is_dir():
         raise NotADirectoryError(f"Images path is not a directory: {image_dir_path}")
 
-    pre_clean_annotation_names = collect_annotation_filenames(annot_path)
+    pre_clean_annotation_names = collect_annotation_filenames(source_annot_path)
     image_names = collect_image_files(image_dir_path, args.extensions)
 
     should_remove_empty_objects = not args.check_only
+    cleaned_annot_path = source_annot_path.parent / DEFAULT_CLEANED_ANNOTATIONS_NAME
+    active_annot_path = source_annot_path
 
     removed_filenames: List[str] = []
     if should_remove_empty_objects:
         removed_filenames = remove_images_with_empty_objects(
-            annot_path,
+            source_annotations_path=source_annot_path,
+            output_annotations_path=cleaned_annot_path,
             pre_clean_image_count=len(image_names),
             pre_clean_annotation_count=len(pre_clean_annotation_names),
         )
+        active_annot_path = cleaned_annot_path
 
-    annotation_names = collect_annotation_filenames(annot_path)
-    annotation_categories = collect_annotation_categories(annot_path)
-    annotation_info = load_annotation_info(annot_path)
+    annotation_names = collect_annotation_filenames(active_annot_path)
+    annotation_categories = collect_annotation_categories(active_annot_path)
+    annotation_info = load_annotation_info(active_annot_path)
     empty_objects_filenames, missing_objects_filenames, missing_category_records = validate_annotation_objects(
-        annot_path
+        active_annot_path
     )
 
     not_mapped_in_annotations = image_names - annotation_names
@@ -342,7 +260,11 @@ def go(args):
 
     print("Medallion Architecture Data Quality Report")
     print("=" * 42)
-    print(f"Annotations file: {annot_path}")
+    print(f"Source annotations file: {source_annot_path}")
+    if should_remove_empty_objects:
+        print(f"Cleaned annotations file: {active_annot_path}")
+    else:
+        print(f"Working annotations file: {active_annot_path}")
     print(f"Images folder:    {image_dir_path}")
 
     print("\n[Bronze] Raw Inventory Layer")
@@ -350,7 +272,7 @@ def go(args):
     print_metric("Images found in the files:", len(image_names))
     print_metric("Images mapped in annotations:", len(annotation_names))
 
-    print_section("Images present in folder but NOT mapped in annotations.json", not_mapped_in_annotations)
+    print(f"\nImages present in folder but NOT mapped in annotations.json: {len(not_mapped_in_annotations)}")
     print_section("Images mapped in annotations.json but MISSING in folder", mapped_but_missing_in_folder)
 
     if should_remove_empty_objects and removed_filenames:
@@ -372,8 +294,16 @@ def go(args):
         print_list_section("Filenames with EMPTY objects list", empty_objects_filenames)
     print_list_section("Object entries with missing category", missing_category_records)
 
-    generate_split_manifests(annot_path)
-    split_summaries = load_split_summaries(annot_path.parent)
+    category_counts = count_object_categories(active_annot_path)
+    print("\nCategory object counts before splitting:")
+    if category_counts:
+        for category_name, category_count in category_counts:
+            print(f"- {category_name}: {category_count}")
+    else:
+        print("- None")
+
+    generate_split_manifests(active_annot_path)
+    split_summaries = load_split_summaries(active_annot_path.parent)
 
     print("\n[Gold] Curated Output Layer")
     print("-" * 27)
