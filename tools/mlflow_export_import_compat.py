@@ -315,6 +315,7 @@ def import_experiments_from_dir(
                     f"Skipping already imported source run '{source_run_id}' "
                     f"-> destination run '{existing_run.info.run_id}'"
                 )
+                _apply_source_run_status(client, existing_run.info.run_id, source_run)
                 run_ids_map[source_run_id] = {
                     "dst_run_id": existing_run.info.run_id,
                     "src_parent_run_id": source_parent_run_id,
@@ -326,6 +327,7 @@ def import_experiments_from_dir(
                 continue
 
             destination_run, imported_parent_run_id = importer.import_run(experiment["name"], source_run_dir)
+            _apply_source_run_status(client, destination_run.info.run_id, source_run)
             run_ids_map[source_run_id] = {
                 "dst_run_id": destination_run.info.run_id,
                 "src_parent_run_id": imported_parent_run_id,
@@ -345,6 +347,25 @@ def _existing_runs_by_source_id(client: mlflow.tracking.MlflowClient, experiment
         if source_run_id and source_run_id not in result:
             result[source_run_id] = run
     return result
+
+
+def _apply_source_run_status(client: mlflow.tracking.MlflowClient, destination_run_id: str, source_run: dict[str, Any]) -> None:
+    """Preserve the source run terminal status on the imported destination run."""
+    source_info = source_run.get("info", {})
+    source_status = source_info.get("status")
+    if source_status not in {"FINISHED", "FAILED", "KILLED"}:
+        return
+
+    destination_run = client.get_run(destination_run_id)
+    if destination_run.info.status == source_status:
+        return
+
+    end_time = source_info.get("end_time")
+    client.set_terminated(destination_run_id, status=source_status, end_time=end_time)
+    print(
+        f"Updated imported run '{destination_run_id}' status "
+        f"from '{destination_run.info.status}' to source status '{source_status}'"
+    )
 
 
 def import_experiments(args: argparse.Namespace) -> None:
