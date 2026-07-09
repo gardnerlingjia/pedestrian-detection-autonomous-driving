@@ -54,4 +54,14 @@ hydra:
   mode: MULTIRUN
   sweeper:
     params:
-      training.batch_size: 2,4,8
+      training.random_seed: 42
+      training.batch_size: [ 2, 4, 8 ]
+      training.epochs: [ 10, 15, 25 ]
+      training.learning_rate: [ 0.0005, 0.001, 0.005 ]
+      training.max_images: [ 0, 500, 1000 ]
+      training.model_name: [ "frcnn_mobilenet", "ssdlite320" ]
+      training.oversample_peds: [ false, true ]
+      training.small_object_aug: [ false, true ]
+      training.unfreeze_backbone: [ false, true ]
+      training.unfreeze_epoch: [ 2, 3, 5 ]
+      training.validation_split: [ 0.1, 0.2 ]
