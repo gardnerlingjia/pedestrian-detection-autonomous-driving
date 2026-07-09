@@ -47,3 +47,11 @@ inference:
   conf_threshold: 0.25
   device: 0
   font_scale: null
+
+# This configuration enables running multiple training runs
+# Multirun Sweeps given priority otherwise above parameters will be used as Defaults
+hydra:
+  mode: MULTIRUN
+  sweeper:
+    params:
+      training.batch_size: 2,4,8
