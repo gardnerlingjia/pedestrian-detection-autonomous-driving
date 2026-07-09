@@ -39,7 +39,7 @@ training:
   train_annotations: 'annotations_train.json'
   val_annotations: 'annotations_validate.json'
   images_dir: '..\..\Students/Student_Data/images'
-  output_model_path: 'models'
+  output_model_path: '..\..\clean_data'
 inference:
   source: ''
   output_dir: ''
