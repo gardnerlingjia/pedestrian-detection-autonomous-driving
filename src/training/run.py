@@ -13,6 +13,9 @@ from pathlib import Path
 
 import mlflow
 
+from src.training.detection_utils import load_detection_model
+
+
 def _bootstrap_project_root() -> None:
     project_root_str = str(PROJECT_ROOT)
     if project_root_str not in sys.path:
@@ -32,10 +35,141 @@ import train_model as training
 logging.basicConfig(level=logging.INFO, format="%(asctime)-15s %(message)s")
 logger = logging.getLogger()
 
+from pathlib import Path
+import json
+import tempfile
+import mlflow
+
+def normalize_checkpoint_results(checkpoint_results):
+    to01 = lambda x: None if x is None else max(0.0, min(1.0, float(x) / 100 if float(x) > 1 else float(x)))
+    to100 = lambda x: None if x is None else max(0.0, min(100.0, float(x) * 100 if 0 <= float(x) <= 1 else float(x)))
+    toint = lambda x: None if x is None else int(x)
+
+    out = {}
+    for k, v in checkpoint_results.items():
+        m = v.get("metrics", {})
+        s = v.get("scores", {})
+
+        out[str(k)] = {
+            **v,
+            "metrics": {
+                **m,
+                "map50": to01(m.get("map50")),
+                "precision": to01(m.get("precision")),
+                "recall": to01(m.get("recall")),
+                "classes_present": toint(m.get("classes_present")),
+                "total_gt": toint(m.get("total_gt")),
+                "per_class": {
+                    cls: {
+                        **cm,
+                        "ap": to01(cm.get("ap")),
+                        "precision": to01(cm.get("precision")),
+                        "recall": to01(cm.get("recall")),
+                        "n_gt": toint(cm.get("n_gt")),
+                        "tp": toint(cm.get("tp")),
+                        "fp": toint(cm.get("fp")),
+                    }
+                    for cls, cm in m.get("per_class", {}).items()
+                },
+            },
+            "scores": {
+                **s,
+                "accuracy": to100(s.get("accuracy")),
+                "robustness": to100(s.get("robustness")),
+                "efficiency": to100(s.get("efficiency")),
+                "overall": to100(s.get("overall")),
+            },
+        }
+    return out
+
+def log_checkpoints_results(training_results: dict) -> None:
+    """
+    Logs checkpoint .pt files and their corresponding results JSON to MLflow.
+
+    Rules:
+    - best.pt  -> training/checkpoints/best/
+    - last.pt  -> training/checkpoints/last/
+    - epoch*.pt or other backup checkpoints -> training/checkpoints/backup/
+    """
+
+    for checkpoint_path, result in training_results.items():
+        ckpt_path = Path(checkpoint_path)
+
+        if not ckpt_path.exists():
+            raise FileNotFoundError(f"Checkpoint not found: {ckpt_path}")
+
+        if ckpt_path.suffix != ".pt":
+            continue
+
+        ckpt_name = ckpt_path.name.lower()
+
+        if ckpt_name.endswith("best.pt"):
+            artifact_dir = "training/checkpoints/best"
+        elif ckpt_name.endswith("last.pt"):
+            artifact_dir = "training/checkpoints/last"
+        else:
+            artifact_dir = "training/checkpoints/backup"
+
+        # Log checkpoint file
+        mlflow.log_artifact(
+            local_path=str(ckpt_path),
+            artifact_path=artifact_dir,
+        )
+
+        # Dump corresponding result to JSON and log it beside the checkpoint
+        result_payload = {
+            "checkpoint_path": str(ckpt_path),
+            "checkpoint_name": ckpt_path.name,
+            "artifact_path": artifact_dir,
+            "result": result,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            json_path = Path(tmpdir) / f"{ckpt_path.stem}_results.json"
+            with json_path.open("w", encoding="utf-8") as f:
+                json.dump(result_payload, f, indent=2, ensure_ascii=False)
+
+            mlflow.log_artifact(
+                local_path=str(json_path),
+                artifact_path=artifact_dir,
+            )
+
+
+def log_best_pt(best_pt_path: Path, training_results) -> None:
+
+    best_score = training_results[str(best_pt_path)]["scores"]
+    best_metrics = training_results[str(best_pt_path)]["metrics"]
+    # --- Log important model metrics ---
+    metrics_to_log = {
+        #"best_accuracy": best_score.get("accuracy"),
+        "best_robustness": best_score.get("robustness"),
+        "best_efficiency": best_score.get("efficiency"),
+        "best_overall": best_score.get("overall"),
+        "best_map50": best_metrics.get("map50"),
+        "best_precision": best_metrics.get("precision"),
+        "best_recall": best_metrics.get("recall"),
+        "best_classes_present": best_metrics.get("classes_present"),
+        "best_total_gt": best_metrics.get("total_gt"),
+    }
+
+    for name, value in metrics_to_log.items():
+        if value is not None:
+            mlflow.log_metric(name, float(value))
+
+    # --- Log useful params / tags for traceability ---
+    mlflow.log_param("best_checkpoint_path", str(best_pt_path))
+    if best_metrics.get("iou_threshold") is not None:
+        mlflow.log_param("eval_iou_threshold", best_metrics["iou_threshold"])
+    if best_metrics.get("score_threshold") is not None:
+        mlflow.log_param("eval_score_threshold", best_metrics["score_threshold"])
+
+    mlflow.set_tag("selected_checkpoint", str(best_pt_path))
+    mlflow.set_tag("model_type", "pytorch")
+    mlflow.set_tag("artifact_path", "pedestrian_detection_model")
+
 def go(args):
     # No multiplicity handling; all arguments are single set
     configure_project_mlflow(PROJECT_ROOT)
-
 
 
     with mlflow.start_run(run_name=args.run_name or None):
@@ -46,22 +180,27 @@ def go(args):
         # subprocess.run(["dvc", "pull", "<input_path>.dvc"], check=True)
         # mlflow.set_tag("input_artifact", input_artifact_path)
 
-        model, weights = training.go(args)
+        best_pt_path,training_results = training.go(args)
 
-        # --- Log metrics / params (MLflow tracking) ---
-        # mlflow.log_param("key", value)
-        # mlflow.log_metric("metric", value)
+        training_results = normalize_checkpoint_results(training_results)
+
+        log_best_pt(best_pt_path, training_results)
+
+        best_model =  load_detection_model(best_pt_path)
+
+        mlflow.pytorch.log_model(
+            pytorch_model=best_model,
+            artifact_path="pedestrian_detection_model",
+            registered_model_name=args.model_name,
+        )
+
+        log_checkpoints_results(training_results)
 
         # --- Track and push output artifact (DVC) ---
         # subprocess.run(["dvc", "add", output_artifact_path], check=True)
         # subprocess.run(["dvc", "push"], check=True)
         # mlflow.set_tag("output_artifact", output_artifact_path)
-        mlflow.pytorch.log_model(
-            pytorch_model=model,
-            artifact_path="pedestrian_detection_model",
-            registered_model_name=args.model_name,
-        )
-        mlflow.log_artifact(weights, artifact_path="trained_model/checkpoints")
+
 
         pass
 

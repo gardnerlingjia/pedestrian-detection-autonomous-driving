@@ -259,3 +259,43 @@ def calculate_scores(results: dict, model) -> dict:
         "efficiency": efficiency,
         "overall": round((accuracy + robustness + efficiency) / 3, 1),
     }
+
+
+from pathlib import Path
+import matplotlib.pyplot as plt
+import mlflow
+
+
+def plot_and_log_loss_curve(
+    train_losses,
+    val_losses,
+    output_dir,
+    artifact_name="loss_curve.png",
+    title="Training vs Validation Loss",
+):
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    epochs = list(range(1, len(train_losses) + 1))
+    fig, ax = plt.subplots(figsize=(10, 6))
+
+    ax.plot(epochs, train_losses, marker="o", linewidth=2, label="Train Loss")
+    ax.plot(epochs, val_losses, marker="s", linewidth=2, label="Validation Loss")
+    ax.set_title(title)
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel("Loss")
+    ax.grid(True, linestyle="--", alpha=0.4)
+    ax.legend()
+
+    fig_path = output_dir / artifact_name
+    fig.tight_layout()
+    fig.savefig(fig_path, dpi=150, bbox_inches="tight")
+
+    mlflow.log_figure(fig, artifact_file=artifact_name)
+
+    plt.close(fig)
+    return fig_path
+
+import torch
+
+

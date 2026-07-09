@@ -1,6 +1,6 @@
 main:
   steps: all
-  experiment_name: pipeline_construct
+  experiment_name: training_multirun_trial
   project_name: pedestrian_detection
   artifact_backend: dvc
   mlflow_version: 2.14.1
@@ -26,7 +26,7 @@ split:
 training:
   random_seed: 42
   batch_size: 4
-  epochs: 1
+  epochs: 5
   learning_rate: 0.005
   max_images: 100
   model_name: frcnn_mobilenet
@@ -39,7 +39,7 @@ training:
   train_annotations: 'annotations_train.json'
   val_annotations: 'annotations_validate.json'
   images_dir: '..\..\Students/Student_Data/images'
-  output_model_path: '..\..\clean_data'
+  output_model_path: '..\..\models'
 inference:
   source: ''
   output_dir: ''
@@ -50,18 +50,18 @@ inference:
 
 # This configuration enables running multiple training runs
 # Multirun Sweeps given priority otherwise above parameters will be used as Defaults
-hydra:
-  mode: MULTIRUN
-  sweeper:
-    params:
-      training.random_seed: 42
-      training.batch_size: [ 2, 4, 8 ]
-      training.epochs: [ 10, 15, 25 ]
-      training.learning_rate: [ 0.0005, 0.001, 0.005 ]
-      training.max_images: [ 0, 500, 1000 ]
-      training.model_name: [ "frcnn_mobilenet", "ssdlite320" ]
-      training.oversample_peds: [ false, true ]
-      training.small_object_aug: [ false, true ]
-      training.unfreeze_backbone: [ false, true ]
-      training.unfreeze_epoch: [ 2, 3, 5 ]
-      training.validation_split: [ 0.1, 0.2 ]
+#hydra:
+#  mode: MULTIRUN
+#  sweeper:
+#    params:
+#      training.random_seed: 42
+#      training.batch_size: [ 2, 4, 8 ]
+#      training.epochs: [ 10, 15, 25 ]
+#      training.learning_rate: [ 0.0005, 0.001, 0.005 ]
+#      training.max_images: [ 0, 500, 1000 ]
+#      training.model_name: [ "frcnn_mobilenet", "ssdlite320" ]
+#      training.oversample_peds: [ false, true ]
+#      training.small_object_aug: [ false, true ]
+#      training.unfreeze_backbone: [ false, true ]
+#      training.unfreeze_epoch: [ 2, 3, 5 ]
+#      training.validation_split: [ 0.1, 0.2 ]
