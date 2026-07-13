@@ -129,7 +129,7 @@ entry_points:
         description: "Training annotation filename inside data_dir; when set with val_annotations, pre-split mode is used"
         type: string
 
-        default: ""
+        default: "null"
 
 
 
@@ -138,7 +138,7 @@ entry_points:
         description: "Validation annotation filename inside data_dir; when set with train_annotations, pre-split mode is used"
         type: string
 
-        default: ""
+        default: "null"
 
 
 
@@ -147,7 +147,7 @@ entry_points:
         description: "Optional override for the images directory; defaults to data_dir/images"
         type: string
 
-        default: ""
+        default: "data_dir/images"
 
 
 

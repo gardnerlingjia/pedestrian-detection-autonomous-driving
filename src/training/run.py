@@ -27,7 +27,7 @@ _bootstrap_project_root()
 
 from shared.mlflow_utils import configure_project_mlflow
 
-from shared.helpers import parse_bool
+from shared.helpers import parse_bool, setup_logger, parse_optional_str, clean_optional_filename
 
 import train_model as training
 
@@ -38,7 +38,6 @@ logger = logging.getLogger()
 from pathlib import Path
 import json
 import tempfile
-import mlflow
 
 def normalize_checkpoint_results(checkpoint_results):
     to01 = lambda x: None if x is None else max(0.0, min(1.0, float(x) / 100 if float(x) > 1 else float(x)))
@@ -139,6 +138,7 @@ def log_best_pt(best_pt_path: Path, training_results) -> None:
 
     best_score = training_results[str(best_pt_path)]["scores"]
     best_metrics = training_results[str(best_pt_path)]["metrics"]
+    artifact_dir = "training/checkpoints/best"
     # --- Log important model metrics ---
     metrics_to_log = {
         #"best_accuracy": best_score.get("accuracy"),
@@ -167,18 +167,27 @@ def log_best_pt(best_pt_path: Path, training_results) -> None:
     mlflow.set_tag("model_type", "pytorch")
     mlflow.set_tag("artifact_path", "pedestrian_detection_model")
 
+    # Log best.pt file
+    mlflow.log_artifact(
+        local_path=str(best_pt_path),
+        artifact_path=artifact_dir,
+    )
+
 def go(args):
     # No multiplicity handling; all arguments are single set
     configure_project_mlflow(PROJECT_ROOT)
 
-
     with mlflow.start_run(run_name=args.run_name or None):
         mlflow.set_tag("component_name", "training")
         mlflow.set_tag("pipeline_group_id", args.run_name or "")
+
+        log_path = setup_logger(args.run_name + "_training")
         # --- Pull input artifact (DVC) ---
         # input_artifact_path = "<input_path>"
         # subprocess.run(["dvc", "pull", "<input_path>.dvc"], check=True)
         # mlflow.set_tag("input_artifact", input_artifact_path)
+        args.train_annotations = clean_optional_filename(args.train_annotations)
+        args.val_annotations = clean_optional_filename(args.val_annotations)
 
         best_pt_path,training_results = training.go(args)
 
@@ -194,13 +203,17 @@ def go(args):
             registered_model_name=args.model_name,
         )
 
-        log_checkpoints_results(training_results)
+        #log_checkpoints_results(training_results)
+
+        image =Path(args.output_model_path) / "loss_curve.png"
+        mlflow.log_artifact(str(image), artifact_path="metrics")
 
         # --- Track and push output artifact (DVC) ---
         # subprocess.run(["dvc", "add", output_artifact_path], check=True)
         # subprocess.run(["dvc", "push"], check=True)
         # mlflow.set_tag("output_artifact", output_artifact_path)
 
+        mlflow.log_artifact(str(log_path), artifact_path="logs")
 
         pass
 
@@ -344,7 +357,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--images_dir", type=str,
         required=False,
-        default='',
+        default='data_dir/images',
         help="Optional override for the images directory; defaults to data_dir/images"
     )
     

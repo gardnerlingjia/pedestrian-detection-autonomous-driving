@@ -9,6 +9,29 @@ PROJECT_ROOT = SCRIPT_DIR.parent
 CLEAN_DATA_DIR = PROJECT_ROOT / "clean_data"
 CHECK_ANNOTATION_IMAGE_MAPPING_SCRIPT = CLEAN_DATA_DIR / "check_annotation_image_mapping.py"
 
+def build_mlflow_params(params: dict) -> dict:
+    cleaned = {}
+
+    for key, value in params.items():
+        if value is None:
+            continue
+        if isinstance(value, str) and value.strip() == "":
+            continue
+        cleaned[key] = str(value)
+
+    return cleaned
+
+def clean_optional_filename(value):
+    value = parse_optional_str(value)
+    if value is None:
+        return None
+
+    cleaned = str(value).strip().strip('"').strip("'").strip()
+
+    if cleaned == "":
+        return None
+
+    return cleaned
 
 def abs_path(relative_path):
     """Return an absolute path for a path relative to PROJECT_ROOT.
@@ -72,3 +95,29 @@ def parse_optional_bool(value):
     if text in NULL_TOKENS:
         return None
     return parse_bool(text)
+
+import logging
+from pathlib import Path
+
+
+def setup_logger(run_name: str, log_dir: str = "logs"):
+    safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in run_name).strip("_") or "run"
+    log_path = Path(log_dir) / f"{safe_name}.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    root.handlers.clear()
+
+    fmt = logging.Formatter("%(asctime)s | %(name)s | %(levelname)s | %(message)s")
+
+    file_handler = logging.FileHandler(log_path, encoding="utf-8")
+    file_handler.setFormatter(fmt)
+
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(fmt)
+
+    root.addHandler(file_handler)
+    root.addHandler(stream_handler)
+
+    return log_path
