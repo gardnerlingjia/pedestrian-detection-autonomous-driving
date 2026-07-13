@@ -26,7 +26,7 @@ split:
 training:
   random_seed: 42
   batch_size: 4
-  epochs: 5
+  epochs: 1
   learning_rate: 0.005
   max_images: 100
   model_name: frcnn_mobilenet
@@ -55,13 +55,22 @@ inference:
 #  sweeper:
 #    params:
 #      training.random_seed: 42
-#      training.batch_size: [ 2, 4, 8 ]
-#      training.epochs: [ 10, 15, 25 ]
-#      training.learning_rate: [ 0.0005, 0.001, 0.005 ]
-#      training.max_images: [ 0, 500, 1000 ]
-#      training.model_name: [ "frcnn_mobilenet", "ssdlite320" ]
-#      training.oversample_peds: [ false, true ]
-#      training.small_object_aug: [ false, true ]
-#      training.unfreeze_backbone: [ false, true ]
-#      training.unfreeze_epoch: [ 2, 3, 5 ]
-#      training.validation_split: [ 0.1, 0.2 ]
+#      training.batch_size: 2, 4, 8
+#      training.epochs: 10, 15, 25
+#      training.learning_rate: 0.0001, 0.0003
+#      training.max_images: 0
+#      training.model_name: ["frcnn_mobilenet", "ssdlite320" ]
+#      training.oversample_peds: false, true
+#      training.unfreeze_backbone: false, true
+#      training.unfreeze_epoch: 2, 3, 5
+#      training.train_annotations: [null,'annotations_train.json']
+#      training.val_annotations: [null,'annotations_validate.json']
+
+#Trying Multiple string value
+#hydra:
+#  mode: MULTIRUN
+#  sweeper:
+#    params:
+#      training.model_name: frcnn_mobilenet, ssdlite320
+#      training.train_annotations: null,annotations_train.json
+#      training.val_annotations: null,annotations_validate.json

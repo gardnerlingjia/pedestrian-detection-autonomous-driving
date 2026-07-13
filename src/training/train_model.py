@@ -42,6 +42,8 @@ from torch.utils.data import Dataset, DataLoader
 
 import argparse
 
+from src.training.detection_utils import plot_and_log_loss_curve
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 from detection_utils import build_model, build_ssdlite_model, category_to_label, count_params, PEDESTRIAN_LABELS, \
@@ -362,7 +364,6 @@ def go(args):
     if not IMAGES_DIR.exists():
         print(f"[FAIL] Images directory not found at {IMAGES_DIR}")
         sys.exit(1)
-    print(f"  Images dir        : {IMAGES_DIR}")
 
     _use_presplit = bool(TRAIN_ANNOTATIONS and VAL_ANNOTATIONS)
 
@@ -581,6 +582,8 @@ def go(args):
     model_file = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_last.pt"
     save_model_checkpoint(model, model_file, DEVICE)
     print(f"[OK] Saved {model_file} ({model_file.stat().st_size/1024/1024:.1f} MB)")
+
+    plot_and_log_loss_curve(train_losses, val_losses, OUTPUT_MODEL_PATH )
 
     print(f"""
     {'='*70}
