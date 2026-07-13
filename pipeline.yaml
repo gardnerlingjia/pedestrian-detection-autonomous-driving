@@ -102,10 +102,6 @@ steps:
         type: str
         default: "frcnn_mobilenet"
         description: "Detection model name: frcnn_mobilenet or ssdlite320"
-      run_name:
-        type: str
-        default: ""
-        description: "Optional custom output prefix or run name"
       oversample_peds:
         type: bool
         default: false
