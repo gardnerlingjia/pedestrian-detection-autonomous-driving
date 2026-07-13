@@ -113,11 +113,18 @@ def setup_logger(run_name: str, log_dir: str = "logs"):
 
     file_handler = logging.FileHandler(log_path, encoding="utf-8")
     file_handler.setFormatter(fmt)
+    file_handler.setLevel(logging.INFO)
 
     stream_handler = logging.StreamHandler()
     stream_handler.setFormatter(fmt)
+    stream_handler.setLevel(logging.INFO)
 
     root.addHandler(file_handler)
     root.addHandler(stream_handler)
+
+    mlflow_logger = logging.getLogger("mlflow")
+    mlflow_logger.setLevel(logging.INFO)
+    mlflow_logger.handlers.clear()
+    mlflow_logger.propagate = True
 
     return log_path

@@ -181,7 +181,7 @@ def go(args):
         mlflow.set_tag("component_name", "training")
         mlflow.set_tag("pipeline_group_id", args.run_name or "")
 
-        log_path = setup_logger(args.run_name + "_training")
+        log_path = setup_logger(args.run_name + "_training",log_dir=str(PROJECT_ROOT / "logs"))
         # --- Pull input artifact (DVC) ---
         # input_artifact_path = "<input_path>"
         # subprocess.run(["dvc", "pull", "<input_path>.dvc"], check=True)
@@ -212,7 +212,7 @@ def go(args):
         # subprocess.run(["dvc", "add", output_artifact_path], check=True)
         # subprocess.run(["dvc", "push"], check=True)
         # mlflow.set_tag("output_artifact", output_artifact_path)
-
+        logger.info("Logs saved to {}".format(str(log_path)))
         mlflow.log_artifact(str(log_path), artifact_path="logs")
 
         pass
