@@ -42,11 +42,11 @@ from torch.utils.data import Dataset, DataLoader
 
 import argparse
 
-from src.training.detection_utils import plot_and_log_loss_curve
+from shared.detection_utils import plot_and_log_loss_curve
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from detection_utils import build_model, build_ssdlite_model, category_to_label, count_params, PEDESTRIAN_LABELS, \
+from shared.detection_utils import build_model, build_ssdlite_model, category_to_label, count_params, PEDESTRIAN_LABELS, \
     evaluate_detections, calculate_scores  # noqa: E402
 
 # ============================================================================
@@ -221,8 +221,8 @@ def compute_validation_loss(model, val_loader, device) -> float:
 
     with torch.no_grad():
         for images, targets in val_loader:
-            images = [img.to(device) for img in images]
-            targets = [{k: v.to(device) for k, v in target.items()} for target in targets]
+            images = [img.to(device, non_blocking=True) for img in images]
+            targets = [{k: v.to(device, non_blocking=True) for k, v in target.items()} for target in targets]
             loss_dict = model(images, targets)
             total_loss += float(sum(loss_dict.values()).item())
             num_batches += 1
@@ -448,9 +448,9 @@ def go(args):
     print(f"  Train (after oversample): {len(_train_samples)}  |  Val: {len(_val_samples)}  |  Augmentation: ON (train) / OFF (val)")
 
     train_loader = DataLoader(train_set, batch_size=BATCH_SIZE, shuffle=True,
-                              collate_fn=collate_fn)
+                              collate_fn=collate_fn, num_workers=2,pin_memory=True)
     val_loader = DataLoader(val_set, batch_size=BATCH_SIZE, shuffle=False,
-                            collate_fn=collate_fn)
+                            collate_fn=collate_fn,num_workers=0,pin_memory=True)
 
 
     # ============================================================================
@@ -519,8 +519,8 @@ def go(args):
         model.train()
         running = 0.0
         for i, (images, targets) in enumerate(train_loader):
-            images = [img.to(DEVICE) for img in images]
-            targets = [{k: v.to(DEVICE) for k, v in t.items()} for t in targets]
+            images = [img.to(DEVICE, non_blocking=True) for img in images]
+            targets = [{k: v.to(DEVICE, non_blocking=True) for k, v in t.items()} for t in targets]
 
             loss_dict = model(images, targets)
             loss = sum(loss_dict.values())
