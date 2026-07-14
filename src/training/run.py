@@ -7,13 +7,12 @@ Train and evaluate pedestrian detection model
 """
 import argparse
 import logging
-import subprocess
 import sys
 from pathlib import Path
 
 import mlflow
 
-from src.training.detection_utils import load_detection_model
+from shared.detection_utils import load_detection_model
 
 
 def _bootstrap_project_root() -> None:
@@ -27,7 +26,7 @@ _bootstrap_project_root()
 
 from shared.mlflow_utils import configure_project_mlflow
 
-from shared.helpers import parse_bool, setup_logger, parse_optional_str, clean_optional_filename
+from shared.helpers import parse_bool, setup_logger, clean_optional_filename
 
 import train_model as training
 

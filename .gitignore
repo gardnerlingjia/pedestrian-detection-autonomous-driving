@@ -26,3 +26,5 @@ outputs
 multirun
 mlruns
 mlflow-export*/
+/logs
+models
