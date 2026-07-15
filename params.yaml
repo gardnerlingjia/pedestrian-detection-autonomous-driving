@@ -39,7 +39,7 @@ training:
   train_annotations: null
   val_annotations: null
   images_dir: '..\..\Students/Student_Data/images'
-  output_model_path: 'models'
+  output_model_path: '..\..\models'
 inference:
   source: ''
   output_dir: ''
@@ -59,3 +59,4 @@ hydra:
       training.learning_rate: 0.0003
       training.oversample_peds: true
       training.unfreeze_backbone: false
+      training.max_images: 0
