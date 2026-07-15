@@ -43,7 +43,7 @@ training:
 inference:
   source: ''
   output_dir: ''
-  model_path: pedestrian_detection_model:/frcnn_mobilenet/54
+  model_path: model:/frcnn_mobilenet/54
   conf_threshold: 0.25
   device: 0
   font_scale: null

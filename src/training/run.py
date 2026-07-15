@@ -137,6 +137,7 @@ def log_best_pt(best_pt_path: Path, training_results) -> None:
 
     best_score = training_results[str(best_pt_path)]["scores"]
     best_metrics = training_results[str(best_pt_path)]["metrics"]
+    ped_only_metrics = training_results[str(best_pt_path)]["ped_results"]
     artifact_dir = "training/checkpoints/best"
     # --- Log important model metrics ---
     metrics_to_log = {
@@ -149,6 +150,7 @@ def log_best_pt(best_pt_path: Path, training_results) -> None:
         "best_recall": best_metrics.get("recall"),
         "best_classes_present": best_metrics.get("classes_present"),
         "best_total_gt": best_metrics.get("total_gt"),
+        "best_ped_map50": ped_only_metrics.get("map50"),
     }
 
     for name, value in metrics_to_log.items():
