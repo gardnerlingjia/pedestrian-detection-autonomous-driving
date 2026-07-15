@@ -13,6 +13,9 @@ from pathlib import Path
 
 import mlflow
 
+from shared.detection_utils import load_detection_model
+
+
 def _bootstrap_project_root() -> None:
     project_root_str = str(PROJECT_ROOT)
     if project_root_str not in sys.path:
@@ -34,7 +37,16 @@ def go(args):
     # No multiplicity handling; all arguments are single set
     configure_project_mlflow(PROJECT_ROOT)
 
-    pulled_model = mlflow.pytorch.load_model(args.model_path)
+    model_path = str(args.model_path)
+    local_path = Path(model_path)
+
+    if local_path.is_file():
+        logger.info(f"Loading model from checkpoint {local_path}")
+        pulled_model = load_detection_model(local_path)
+    else:
+        logger.info(f"Pulling model from {model_path}")
+        pulled_model = mlflow.pytorch.load_model(model_path)
+
     source_file = args.source
     out_dir = args.output_dir
     conf_threshold = args.conf_threshold
