@@ -34,7 +34,7 @@ def go(args):
     # No multiplicity handling; all arguments are single set
     configure_project_mlflow(PROJECT_ROOT)
 
-    pulled_model = mlflow.pyfunc.load_model(args.model_path)
+    pulled_model = mlflow.pytorch.load_model(args.model_path)
     source_file = args.source
     out_dir = args.output_dir
     conf_threshold = args.conf_threshold
@@ -48,15 +48,11 @@ def go(args):
         # subprocess.run(["dvc", "pull", "<input_path>.dvc"], check=True)
         # mlflow.set_tag("input_artifact", input_artifact_path)
 
-
-
-        predict.run_video_inference(model=pulled_model,
+        predict.run_video_inference_batch(model=pulled_model,
                                     video_path=source_file,
                                     output_path=out_dir,
                                     score_thresh=conf_threshold,
                                     device=device)
-
-        # TODO: implement step logic here
 
         # --- Log metrics / params (MLflow tracking) ---
         # mlflow.log_param("key", value)

@@ -3,6 +3,7 @@ import argparse
 import cv2
 import torch
 from pathlib import Path
+from shared.detection_utils import PEDESTRIAN_LABELS, CLASSES
 
 VIDEO_LABELS = {
     1: "pedestrian",
@@ -17,7 +18,6 @@ VIDEO_LABELS = {
     10: "traffic sign",
 }
 
-PEDESTRIAN_LABELS = {1, 2}
 
 
 def frame_to_tensor(frame_bgr):
@@ -35,33 +35,68 @@ def prediction_to_numpy(pred):
 
 def draw_detections(frame_bgr, pred, score_thresh=0.5, pedestrians_only=False):
     frame = frame_bgr.copy()
-    boxes = pred["boxes"]
-    scores = pred["scores"]
-    labels = pred["labels"]
+    boxes = pred.get("boxes", [])
+    scores = pred.get("scores", [])
+    labels = pred.get("labels", [])
 
     for box, score, label in zip(boxes, scores, labels):
+        score = float(score)
+        label = int(label)
+
         if score < score_thresh:
             continue
-        if pedestrians_only and int(label) not in PEDESTRIAN_LABELS:
+        if pedestrians_only and label not in PEDESTRIAN_LABELS:
             continue
 
         x1, y1, x2, y2 = map(int, box)
-        color = (0, 255, 0) if int(label) in PEDESTRIAN_LABELS else (255, 200, 0)
-        label_name = VIDEO_LABELS.get(int(label), f"class_{int(label)}")
+
+        x1 = max(0, x1)
+        y1 = max(0, y1)
+        x2 = min(frame.shape[1] - 1, x2)
+        y2 = min(frame.shape[0] - 1, y2)
+
+        is_pedestrian = label in PEDESTRIAN_LABELS
+        color = (0, 255, 0) if is_pedestrian else (255, 200, 0)
+
+        if 1 <= label <= len(CLASSES):
+            label_name = CLASSES[label - 1]
+        else:
+            label_name = f"class_{label}"
+
         text = f"{label_name} {score:.2f}"
 
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = 0.5
+        thickness = 1
+        padding = 4
+
+        (text_w, text_h), baseline = cv2.getTextSize(text, font, font_scale, thickness)
+
+        text_bg_x1 = x1
+        text_bg_y2 = y1
+        text_bg_x2 = x1 + text_w + 2 * padding
+        text_bg_y1 = max(0, y1 - text_h - baseline - 2 * padding)
+
+        if text_bg_y1 == 0:
+            text_bg_y2 = min(frame.shape[0] - 1, text_h + baseline + 2 * padding)
+
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-        cv2.rectangle(frame, (x1, max(0, y1 - 22)), (x1 + 180, y1), color, -1)
+        cv2.rectangle(frame, (text_bg_x1, text_bg_y1), (text_bg_x2, text_bg_y2), color, -1)
+
+        text_x = text_bg_x1 + padding
+        text_y = text_bg_y2 - baseline - padding if text_bg_y1 == 0 else text_bg_y2 - padding
+
         cv2.putText(
             frame,
             text,
-            (x1 + 4, max(15, y1 - 6)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.5,
+            (text_x, text_y),
+            font,
+            font_scale,
             (0, 0, 0),
-            1,
+            thickness,
             cv2.LINE_AA,
         )
+
     return frame
 
 
@@ -106,6 +141,7 @@ def run_video_inference(
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
     writer = cv2.VideoWriter(str(output_path), fourcc, fps, (width, height))
     if not writer.isOpened():
         cap.release()
@@ -123,7 +159,6 @@ def run_video_inference(
             tensor = frame_to_tensor(frame).to(resolved_device)
             pred = model([tensor])[0]
             pred_np = prediction_to_numpy(pred)
-
             annotated = draw_detections(
                 frame,
                 pred_np,
@@ -155,6 +190,80 @@ def run_video_inference(
         "device": str(resolved_device),
     }
 
+from pathlib import Path
+from tqdm import tqdm
+
+VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv", ".mpeg", ".mpg", ".m4v"}
+
+
+def run_video_inference_batch(
+    model,
+    video_path,
+    output_path,
+    score_thresh=0.5,
+    pedestrians_only=False,
+    max_frames=None,
+    device=None,
+    log=print,
+):
+    video_path = Path(video_path)
+    output_path = Path(output_path)
+
+    if video_path.is_file():
+        if output_path.exists() and output_path.is_dir():
+            final_output = output_path / f"{video_path.stem}_annotated.mp4"
+        else:
+            final_output = output_path
+
+        log(f"Processing single video: {video_path.name}")
+        result = run_video_inference(
+            model=model,
+            video_path=video_path,
+            output_path=final_output,
+            score_thresh=score_thresh,
+            pedestrians_only=pedestrians_only,
+            max_frames=max_frames,
+            device=device,
+            log=log,
+        )
+        return [result]
+
+    if not video_path.is_dir():
+        raise FileNotFoundError(f"Input path is neither a file nor a directory: {video_path}")
+
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    video_files = sorted(
+        p for p in video_path.iterdir()
+        if p.is_file() and p.suffix.lower() in VIDEO_SUFFIXES
+    )
+
+    if not video_files:
+        raise RuntimeError(f"No video files found in directory: {video_path}")
+
+    results = []
+
+    for src in tqdm(video_files, desc="Videos", unit="video"):
+        dst = output_path / f"{src.stem}_annotated.mp4"
+        log(f"[{len(results)+1}/{len(video_files)}] Processing video: {src.name}")
+        log(f"Output: {dst}")
+
+        result = run_video_inference(
+            model=model,
+            video_path=src,
+            output_path=dst,
+            score_thresh=score_thresh,
+            pedestrians_only=pedestrians_only,
+            max_frames=max_frames,
+            device=device,
+            log=log,
+        )
+
+        result["input_path"] = str(src)
+        results.append(result)
+
+    log(f"Finished processing {len(results)} video(s).")
+    return results
 
 def go(args):
 
