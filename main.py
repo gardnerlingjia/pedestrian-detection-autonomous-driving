@@ -131,7 +131,6 @@ def go(config: DictConfig):
                 "model_path": _serialize_param(step_cfg_runtime.get("model_path", '')),
                 "conf_threshold": _serialize_param(step_cfg_runtime.get("conf_threshold", 0.25)),
                 "device": _serialize_param(step_cfg_runtime.get("device", 0)),
-                "font_scale": _serialize_param(step_cfg_runtime.get("font_scale", None)),
             },
         )
     # ── components/ ────────────────────────────────────────────────────────────

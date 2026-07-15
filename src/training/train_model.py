@@ -42,6 +42,7 @@ from torch.utils.data import Dataset, DataLoader
 
 import argparse
 
+import shared.detection_utils
 from shared.detection_utils import plot_and_log_loss_curve
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -235,7 +236,7 @@ def compute_validation_loss(model, val_loader, device) -> float:
     return total_loss / max(1, num_batches)
 
 
-def evaluate_model_on_loader(model, val_loader, device) -> tuple[dict, dict]:
+def evaluate_model_on_loader(model, val_loader, device) -> tuple[dict, dict, dict]:
     """Run validation inference and compute detection metrics/scores."""
     model.eval()
     predictions = []
@@ -258,8 +259,9 @@ def evaluate_model_on_loader(model, val_loader, device) -> tuple[dict, dict]:
                 })
 
     eval_results = evaluate_detections(predictions, targets_for_eval)
+    ped_results = evaluate_detections(predictions, targets_for_eval, shared.detection_utils.PEDESTRIAN_LABELS)
     score_results = calculate_scores(eval_results, model)
-    return eval_results, score_results
+    return eval_results, score_results, ped_results
 
 from pathlib import Path
 import torch
@@ -300,9 +302,9 @@ def evaluate_model_checkpoint_on_loader(
         checkpoint_info["checkpoint_path"] = str(checkpoint_path)
         checkpoint_info["loaded"] = True
 
-    eval_results, score_results = evaluate_model_on_loader(model, val_loader, device)
+    eval_results, score_results, ped_results = evaluate_model_on_loader(model, val_loader, device)
 
-    return eval_results, score_results, checkpoint_info
+    return eval_results, score_results, ped_results, checkpoint_info
 
 
 def save_model_checkpoint(model, path: Path, device) -> None:
@@ -538,7 +540,7 @@ def go(args):
         current_lr = scheduler.get_last_lr()[0]
         train_loss = running/max(1,len(train_loader))
         val_loss = compute_validation_loss(model, val_loader, DEVICE)
-        eval_results, score_results = evaluate_model_on_loader(model, val_loader, DEVICE)
+        eval_results, score_results, ped_results = evaluate_model_on_loader(model, val_loader, DEVICE)
         val_map50 = eval_results["map50"]
         train_losses.append(train_loss)
         val_losses.append(val_loss)
@@ -558,6 +560,7 @@ def go(args):
             checkpoint_results[str(best_model_file)] = {
                 "scores": score_results,
                 "metrics": eval_results,
+                "ped_results": ped_results,
             }
             print(f"  [best] saved {best_model_file.name}  mAP@50={best_map50:.4f}")
 
@@ -573,7 +576,7 @@ def go(args):
     # Evaluation metrics Per run
     print("\n" + "="*70 + "\nSTEP 4.1: EVALUATING MODEL\n" + "="*70)
     print(f"  Best validation mAP@50: {best_map50:.4f}  ({best_model_file.name})")
-    eval_results, score_results = evaluate_model_on_loader(model, val_loader, DEVICE)
+    #eval_results, score_results, ped_results = evaluate_model_on_loader(model, val_loader, DEVICE)
     # ============================================================================
     # STEP 5: SAVE FINAL MODEL
     # ============================================================================
