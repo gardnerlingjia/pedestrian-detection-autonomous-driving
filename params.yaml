@@ -1,9 +1,9 @@
 main:
   steps: all
-  experiment_name: pipeline_construct
+  experiment_name: dev
   project_name: pedestrian_detection
   artifact_backend: dvc
-  mlflow_version: 2.14.1
+  mlflow_version: 3.12.0
   dvc_remote: C:/Data/Repos/dvc/pedestrian_detection
 data_ingestion:
   url: ''
@@ -13,9 +13,9 @@ data_augmentation:
   output_root: augmented_data
   augmentation_config: {}
 split:
-  annotations: 'Students/Student_Data/annotations.json'
-  images-dir: 'Students/Student_Data/images'
-  output_root: clean_data
+  annotations: ''
+  images-dir: ''
+  output_root: training_data
   train_ratio: 0.8
   val_ratio: 0.1
   test_ratio: 0.1
@@ -26,42 +26,24 @@ split:
 training:
   random_seed: 42
   batch_size: 4
-  epochs: 1
+  epochs: 15
   learning_rate: 0.005
-  max_images: 100
+  max_images: 0
   model_name: frcnn_mobilenet
   oversample_peds: false
   small_object_aug: false
   unfreeze_backbone: false
-  unfreeze_epoch: 1
+  unfreeze_epoch: 3
   validation_split: 0.2
-  data_dir: '..\..\clean_data'
-  train_annotations: 'annotations_train.json'
-  val_annotations: 'annotations_validate.json'
-  images_dir: '..\..\Students/Student_Data/images'
-  output_model_path: '..\..\clean_data'
+  data_dir: ''
+  train_annotations: ''
+  val_annotations: ''
+  images_dir: ''
+  output_model_path: Models
+  device: auto
 inference:
   source: ''
   output_dir: ''
-  model_path: ''
+  model_path: pedestrian_detection_model:/frcnn_mobilenet/54
   conf_threshold: 0.25
   device: 0
-  font_scale: null
-
-# This configuration enables running multiple training runs
-# Multirun Sweeps given priority otherwise above parameters will be used as Defaults
-hydra:
-  mode: MULTIRUN
-  sweeper:
-    params:
-      training.random_seed: 42
-      training.batch_size: [ 2, 4, 8 ]
-      training.epochs: [ 10, 15, 25 ]
-      training.learning_rate: [ 0.0005, 0.001, 0.005 ]
-      training.max_images: [ 0, 500, 1000 ]
-      training.model_name: [ "frcnn_mobilenet", "ssdlite320" ]
-      training.oversample_peds: [ false, true ]
-      training.small_object_aug: [ false, true ]
-      training.unfreeze_backbone: [ false, true ]
-      training.unfreeze_epoch: [ 2, 3, 5 ]
-      training.validation_split: [ 0.1, 0.2 ]

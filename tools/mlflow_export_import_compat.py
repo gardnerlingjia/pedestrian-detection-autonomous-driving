@@ -28,10 +28,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 
-DEFAULT_DAGSHUB_URI = "https://dagshub.com/kunalchandmare/pedestrian_detection.mlflow"
+#DEFAULT_DAGSHUB_URI = "https://dagshub.com/kunalchandmare/pedestrian_detection.mlflow"
+DEFAULT_DAGSHUB_URI = "https://dagshub.com/kunalchandmare/ped_detect.mlflow"
 DEFAULT_DAGSHUB_USERNAME = "kunalchandmare"
 DEFAULT_EXPORT_DIR = "mlflow-export-fixed"
-DEFAULT_MODEL_ARTIFACT_PATH = "trained_model/checkpoints/frcnn_mobilenet_final.pt"
+DEFAULT_MODEL_ARTIFACT_PATH = "training/checkpoints/best/frcnn_mobilenet_best.pt"
 
 
 def _parse_name_filter(value: str | None) -> set[str] | None:
@@ -783,7 +784,7 @@ def main() -> int:
     register_parser.add_argument("--input-dir", required=True)
     register_parser.add_argument(
         "--artifact-path",
-        default="trained_model/checkpoints/frcnn_mobilenet_final.pt",
+        default="trained_model/checkpoints/frcnn_mobilenet_best.pt",
         help="Artifact path inside each imported run to use as the model version source.",
     )
     register_parser.add_argument(
@@ -862,6 +863,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
 
 

@@ -42,9 +42,13 @@ from torch.utils.data import Dataset, DataLoader
 
 import argparse
 
+import shared.detection_utils
+from shared.detection_utils import plot_and_log_loss_curve
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from detection_utils import build_model, build_ssdlite_model, category_to_label, count_params, PEDESTRIAN_LABELS  # noqa: E402
+from shared.detection_utils import build_model, build_ssdlite_model, category_to_label, count_params, PEDESTRIAN_LABELS, \
+    evaluate_detections, calculate_scores  # noqa: E402
 
 # ============================================================================
 # CONFIGURATION  (override any of these via environment variables)
@@ -208,6 +212,112 @@ class BDDDetectionDataset(Dataset):
 def collate_fn(batch):
     return tuple(zip(*batch))
 
+
+def compute_validation_loss(model, val_loader, device) -> float:
+    """Compute average validation loss for torchvision detection models."""
+    was_training = model.training
+    model.train()
+    total_loss = 0.0
+    num_batches = 0
+
+    with torch.no_grad():
+        for images, targets in val_loader:
+            images = [img.to(device, non_blocking=True) for img in images]
+            targets = [{k: v.to(device, non_blocking=True) for k, v in target.items()} for target in targets]
+            loss_dict = model(images, targets)
+            total_loss += float(sum(loss_dict.values()).item())
+            num_batches += 1
+
+    if was_training:
+        model.train()
+    else:
+        model.eval()
+
+    return total_loss / max(1, num_batches)
+
+
+def evaluate_model_on_loader(model, val_loader, device) -> tuple[dict, dict, dict]:
+    """Run validation inference and compute detection metrics/scores."""
+    model.eval()
+    predictions = []
+    targets_for_eval = []
+
+    with torch.inference_mode():
+        for images, targets in val_loader:
+            images = [img.to(device) for img in images]
+            outputs = model(images)
+
+            for output, target in zip(outputs, targets):
+                predictions.append({
+                    "boxes": output["boxes"].detach().cpu().numpy(),
+                    "scores": output["scores"].detach().cpu().numpy(),
+                    "labels": output["labels"].detach().cpu().numpy(),
+                })
+                targets_for_eval.append({
+                    "boxes": target["boxes"].detach().cpu().numpy(),
+                    "labels": target["labels"].detach().cpu().numpy(),
+                })
+
+    eval_results = evaluate_detections(predictions, targets_for_eval)
+    ped_results = evaluate_detections(predictions, targets_for_eval, shared.detection_utils.PEDESTRIAN_LABELS)
+    score_results = calculate_scores(eval_results, model)
+    return eval_results, score_results, ped_results
+
+from pathlib import Path
+import torch
+
+
+def evaluate_model_checkpoint_on_loader(
+    model,
+    val_loader,
+    device,
+    checkpoint_path=None,
+    state_dict_key="model_state_dict",
+):
+    """
+    Optionally load model weights from a checkpoint, run validation inference,
+    and compute detection metrics/scores.
+
+    Returns:
+        eval_results: dict
+        score_results: dict
+        checkpoint_info: dict
+    """
+    checkpoint_info = {
+        "checkpoint_path": None,
+        "loaded": False,
+        "epoch": None,
+    }
+
+    if checkpoint_path is not None:
+        checkpoint_path = Path(checkpoint_path)
+        checkpoint = torch.load(checkpoint_path, map_location=device)
+
+        if isinstance(checkpoint, dict) and state_dict_key in checkpoint:
+            model.load_state_dict(checkpoint[state_dict_key])
+            checkpoint_info["epoch"] = checkpoint.get("epoch")
+        else:
+            model.load_state_dict(checkpoint)
+
+        checkpoint_info["checkpoint_path"] = str(checkpoint_path)
+        checkpoint_info["loaded"] = True
+
+    eval_results, score_results, ped_results = evaluate_model_on_loader(model, val_loader, device)
+
+    return eval_results, score_results, ped_results, checkpoint_info
+
+
+def save_model_checkpoint(model, path: Path, device) -> None:
+    """Save model on CPU, then move it back to the training device."""
+    was_training = model.training
+    model.eval()
+    torch.save(model.cpu(), path)
+    model.to(device)
+    if was_training:
+        model.train()
+    else:
+        model.eval()
+
 def go(args):
 
     RANDOM_SEED = args.random_seed
@@ -256,7 +366,6 @@ def go(args):
     if not IMAGES_DIR.exists():
         print(f"[FAIL] Images directory not found at {IMAGES_DIR}")
         sys.exit(1)
-    print(f"  Images dir        : {IMAGES_DIR}")
 
     _use_presplit = bool(TRAIN_ANNOTATIONS and VAL_ANNOTATIONS)
 
@@ -341,9 +450,9 @@ def go(args):
     print(f"  Train (after oversample): {len(_train_samples)}  |  Val: {len(_val_samples)}  |  Augmentation: ON (train) / OFF (val)")
 
     train_loader = DataLoader(train_set, batch_size=BATCH_SIZE, shuffle=True,
-                              collate_fn=collate_fn)
+                              collate_fn=collate_fn, num_workers=2,pin_memory=True)
     val_loader = DataLoader(val_set, batch_size=BATCH_SIZE, shuffle=False,
-                            collate_fn=collate_fn)
+                            collate_fn=collate_fn,num_workers=0,pin_memory=True)
 
 
     # ============================================================================
@@ -391,7 +500,11 @@ def go(args):
     print(f"  Optimiser: SGD (momentum=0.9, wd=5e-4)")
     print(f"  LR schedule: CosineAnnealingLR  "
           f"start={LEARNING_RATE:.4f}  end=1e-5  T_max={EPOCHS}")
-
+    train_losses = []
+    val_losses = []
+    best_map50 = float("-inf")
+    best_model_file = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_best.pt"
+    checkpoint_results: dict[str, dict] = {}
     for epoch in range(EPOCHS):
         # ---- Backbone unfreeze (runs once at UNFREEZE_EPOCH, 1-based) ----
         if _can_unfreeze and not _backbone_unfrozen and (epoch + 1) >= UNFREEZE_EPOCH:
@@ -408,8 +521,8 @@ def go(args):
         model.train()
         running = 0.0
         for i, (images, targets) in enumerate(train_loader):
-            images = [img.to(DEVICE) for img in images]
-            targets = [{k: v.to(DEVICE) for k, v in t.items()} for t in targets]
+            images = [img.to(DEVICE, non_blocking=True) for img in images]
+            targets = [{k: v.to(DEVICE, non_blocking=True) for k, v in t.items()} for t in targets]
 
             loss_dict = model(images, targets)
             loss = sum(loss_dict.values())
@@ -425,34 +538,55 @@ def go(args):
 
         scheduler.step()
         current_lr = scheduler.get_last_lr()[0]
+        train_loss = running/max(1,len(train_loader))
+        val_loss = compute_validation_loss(model, val_loader, DEVICE)
+        eval_results, score_results, ped_results = evaluate_model_on_loader(model, val_loader, DEVICE)
+        val_map50 = eval_results["map50"]
+        train_losses.append(train_loss)
+        val_losses.append(val_loss)
         print(f"[epoch {epoch+1}/{EPOCHS}] mean train loss: "
-              f"{running/max(1,len(train_loader)):.4f}  lr: {current_lr:.2e}")
+              f"{train_loss:.4f}  val loss: {val_loss:.4f}  "
+              f"mAP@50: {val_map50:.4f}  lr: {current_lr:.2e}")
 
         # ------------------------------------------------------------------
-        # Per-epoch checkpoints — safe to interrupt training at any time.
-        # model_latest.pt   : always the most recent completed epoch.
-        # model_epoch_XX.pt : permanent per-epoch snapshot.
+        # Checkpoints:
+        # *_best.pt            : highest validation mAP@50 so far.
+        # *_backup_epoch_XX.pt : periodic backup every 5 epochs.
         # ------------------------------------------------------------------
         OUTPUT_MODEL_PATH.mkdir(parents=True, exist_ok=True)
-        model.eval()
-        _ckpt_latest = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_latest.pt"
-        _ckpt_epoch  = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_epoch_{epoch+1:02d}.pt"
-        torch.save(model.cpu(), _ckpt_latest)
-        torch.save(model.cpu(), _ckpt_epoch)
-        model.to(DEVICE)   # move back for next epoch
-        model.train()
-        print(f"  [ckpt] saved {_ckpt_latest.name}  +  {_ckpt_epoch.name}")
+        if val_map50 > best_map50:
+            best_map50 = val_map50
+            save_model_checkpoint(model, best_model_file, DEVICE)
+            checkpoint_results[str(best_model_file)] = {
+                "scores": score_results,
+                "metrics": eval_results,
+                "ped_results": ped_results,
+            }
+            print(f"  [best] saved {best_model_file.name}  mAP@50={best_map50:.4f}")
 
+        if (epoch + 1) % 5 == 0:
+            backup_file = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_epoch_{epoch+1:02d}.pt"
+            save_model_checkpoint(model, backup_file, DEVICE)
+            checkpoint_results[str(backup_file)] = {
+                "scores": score_results,
+                "metrics": eval_results,
+            }
+            print(f"  [backup] saved {backup_file.name}")
 
+    # Evaluation metrics Per run
+    print("\n" + "="*70 + "\nSTEP 4.1: EVALUATING MODEL\n" + "="*70)
+    print(f"  Best validation mAP@50: {best_map50:.4f}  ({best_model_file.name})")
+    #eval_results, score_results, ped_results = evaluate_model_on_loader(model, val_loader, DEVICE)
     # ============================================================================
     # STEP 5: SAVE FINAL MODEL
     # ============================================================================
     print("\n" + "="*70 + "\nSTEP 5: SAVING FINAL MODEL\n" + "="*70)
     OUTPUT_MODEL_PATH.mkdir(parents=True, exist_ok=True)
-    model_file = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_final.pt"
-    model.eval()
-    torch.save(model.cpu(), model_file)
+    model_file = OUTPUT_MODEL_PATH / f"{MODEL_NAME}_last.pt"
+    save_model_checkpoint(model, model_file, DEVICE)
     print(f"[OK] Saved {model_file} ({model_file.stat().st_size/1024/1024:.1f} MB)")
+
+    plot_and_log_loss_curve(train_losses, val_losses, OUTPUT_MODEL_PATH )
 
     print(f"""
     {'='*70}
@@ -469,7 +603,7 @@ def go(args):
       - Increase BATCH_SIZE if you have GPU memory to spare
     {'='*70}
     """)
-    return model, model_file
+    return best_model_file, checkpoint_results
 
 
 

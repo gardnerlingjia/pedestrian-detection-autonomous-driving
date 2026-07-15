@@ -102,10 +102,6 @@ steps:
         type: str
         default: "frcnn_mobilenet"
         description: "Detection model name: frcnn_mobilenet or ssdlite320"
-      run_name:
-        type: str
-        default: ""
-        description: "Optional custom output prefix or run name"
       oversample_peds:
         type: bool
         default: false
@@ -165,7 +161,7 @@ steps:
       model_path:
         type: str
         required: true
-        description: "Path or URL to the model checkpoint (.pt file). See README for supported formats."
+        description: "Path or URI to the model checkpoint (.pt file). URI can be mlflow version path e.g., 'models:/pedestrian_detection/1' or local path e.g., 'Models/frcnn_mobilenet_epoch_15.pt'"
       conf_threshold:
         type: float
         required: true
@@ -176,8 +172,3 @@ steps:
         required: true
         default: 0
         description: "GPU device index"
-      font_scale:
-        type: float
-        required: false
-        default: null
-        description: "Label font size (default: auto, proportional to frame resolution). Suggested ranges: 0.3-0.5 small/compact, 0.6-0.9 medium (720p), 1.0-1.5 large (1080p+), >1.5 very large."

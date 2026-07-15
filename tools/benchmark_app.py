@@ -31,7 +31,7 @@ import streamlit as st
 # this file lives in  Students/testbenchmark/  ->  parent.parent is  Students/
 STUDENT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(STUDENT_DIR))
-from detection_utils import (  # noqa: E402
+from shared.detection_utils import (  # noqa: E402
     load_detection_model, evaluate_detections, calculate_scores, count_params,
     category_to_label, PEDESTRIAN_LABELS,
 )
