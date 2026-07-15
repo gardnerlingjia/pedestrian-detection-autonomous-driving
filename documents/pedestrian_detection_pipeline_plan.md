@@ -2,6 +2,9 @@
 
 This document defines a practical pipeline for a pedestrian detection project, starting from dataset ingestion and analysis, moving through stratified splitting, preprocessing, augmentation, training, evaluation, and deployment-oriented inference. It also includes a custom evaluation strategy and a tracking approach using MLflow and DVC for reproducibility and iterative fine-tuning.
 
+## Online Pipeline Results
+https://dagshub.com/kunalchandmare/ped_detect.mlflow
+
 ## Pipeline flow diagram
 
 ```text
