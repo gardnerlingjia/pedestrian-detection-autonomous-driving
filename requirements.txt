@@ -1,0 +1,14 @@
+--index-url https://pypi.org/simple
+--extra-index-url https://download.pytorch.org/whl/cu126
+# --extra-index-url https://download.pytorch.org/whl/cpu  For CPU only Devices
+
+matplotlib==3.11.0
+mlflow==3.12.0
+mlflow-export-import==1.2.0
+numpy==1.26.4
+opencv-python==4.11.0.86
+pandas==2.3.3
+streamlit==1.58.0
+tqdm==4.67.3
+torch==2.8.0+cu126
+torchvision==0.23.0+cu126
