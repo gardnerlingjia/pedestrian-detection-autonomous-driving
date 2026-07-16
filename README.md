@@ -50,20 +50,19 @@ The `inference` component is used to test the best trained model on new inputs s
 - `clean_data/` stores processed or cleaned datasets ready for pipeline use.
 - `documents/` contains project documentation and supporting material.
 - `logs/` stores run-time logs generated during experiments or pipeline execution.
-- `mlruns/` contains MLflow tracking outputs for experiments and runs.
 - `models/` stores trained models and checkpoints.
 - `multirun/` contains Hydra multirun outputs when launching multiple experiment configurations.
-- `outputs/` stores standard Hydra output folders for individual runs.
-- `results/` contains inference outputs and generated predictions.
+- `results/` contains inference outputs and generated annotated videos.
 - `shared/` contains shared utilities, constants, and reusable helpers across components.
 - `src/` contains the main source code for the pipeline. [1]
+- `tools/` contains shared tools which are useful for supporting features such as benchmark and mirroring in dagshub.
 
 ## Source modules
 
 Inside `src/`, the main modules are:
 
-- `data_augmentation/` for augmentation-related logic.
-- `data_ingestion/` for loading and preparing source data.
+- `data_augmentation/` for augmentation-related logic (Not in Use).
+- `data_ingestion/` for loading and preparing source data (Not in Use).
 - `inference/` for model prediction and evaluation on new data.
 - `split/` for dataset splitting and preprocessing stages.
 - `training/` for model fitting, checkpointing, and training logic. [1]
@@ -77,6 +76,11 @@ Hydra is used to select which stage to run and to override parameters at executi
 ## Running the pipeline
 
 A single stage can be launched by selecting it through Hydra from the command line.
+
+### Run whole pipeline
+
+```bash
+python main.py main.steps=all
 
 ### Run data processing
 
@@ -120,4 +124,4 @@ This makes experiments reproducible and easier to manage because pipeline behavi
 - `training` covers model fitting and validation.
 - `inference` covers prediction using the selected trained model.
 - Hydra-style execution allows each component to run independently.
-- `params.yaml` is the central configuration file for the pipeline.
+- `params.yaml` is the central argument configuration file for the pipeline.
