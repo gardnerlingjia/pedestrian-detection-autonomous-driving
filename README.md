@@ -10,6 +10,7 @@ This project is organized as a modular machine learning pipeline with three main
 
 ## Tools and Hardware
 GitHub(code base) --> Hydra(Experiments Sweeps) --> MLFlow(Local Device: Tracking, Experiments and Model versioning) --> Dagshub (MLFlow Remote Mirroring)
+DagsHub: https://dagshub.com/kunalchandmare/ped_detect.mlflow (current State of experiments)
 Hardware used for Training:
 CPU: Intel i7-12800H 14 Cores
 GPU: NVIDIA RTX A2000 8Gb 
