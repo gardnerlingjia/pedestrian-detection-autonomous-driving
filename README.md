@@ -8,6 +8,17 @@ by an independent benchmark.
 
 This project is organized as a modular machine learning pipeline with three main components: `split`, `training`, and `inference`. The pipeline uses Hydra for configuration, so each stage can be run independently from the command line while sharing a common configuration structure. The repository layout shown below reflects the current project structure from the provided folder view, excluding folders marked in red that are not part of the repository. [1]
 
+## Tools and Hardware
+GitHub(code base) --> Hydra(Experiments Sweeps) --> MLFlow(Local Device: Tracking, Experiments and Model versioning) --> Dagshub (MLFlow Remote Mirroring)
+DagsHub: https://dagshub.com/kunalchandmare/ped_detect.mlflow (current State of experiments)
+Hardware used for Training:
+CPU: Intel i7-12800H 14 Cores
+GPU: NVIDIA RTX A2000 8Gb 
+RAM: 32 Gb 
+### Required
+Python 3.12 and refer to requirement.txt for dependencies
+
+
 ## Project structure
 
 ```text
