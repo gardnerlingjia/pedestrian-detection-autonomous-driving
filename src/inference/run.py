@@ -13,9 +13,6 @@ from pathlib import Path
 
 import mlflow
 
-from shared.detection_utils import load_detection_model
-
-
 def _bootstrap_project_root() -> None:
     project_root_str = str(PROJECT_ROOT)
     if project_root_str not in sys.path:
@@ -24,6 +21,9 @@ def _bootstrap_project_root() -> None:
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _bootstrap_project_root()
+
+
+from shared.detection_utils import load_detection_model
 
 from shared.mlflow_utils import configure_project_mlflow
 
