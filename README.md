@@ -129,6 +129,12 @@ This makes experiments reproducible and easier to manage because pipeline behavi
 2. Run `training` to train the model and save the best checkpoint.
 3. Run `inference` to evaluate the best model on new data.
 
+## Model architecture
+The model architecture is defined in `src/training/train_model.py`. It can be modified to experiment with different architectures, loss functions, or training strategies. The current implementation uses a Faster R-CNN
+<img src="documents/images/model_architecture.png" alt="Faster R-CNN Architecture" width="600"/>>
+
+
+
 ## Notes
 
 - `split` covers data preparation tasks.
